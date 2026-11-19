@@ -2444,7 +2444,8 @@ void main() {
   });
 
   test('a stored-session restore that never answers times out as unavailable and keeps the saved sign-in', () async {
-    final connection = _Connection()..pendingPlaybackSettings = Completer<PlaybackSettingsResponse>().future;
+    final delayed = Completer<PlaybackSettingsResponse>();
+    final connection = _Connection()..pendingPlaybackSettings = delayed.future;
     final harness = _Harness(authenticated: true, connection: connection);
     addTearDown(harness.controller.close);
     await harness.controller.initialize();
@@ -2456,6 +2457,13 @@ void main() {
     expect(harness.controller.hasSavedCredentials, isTrue);
     expect(connection.token, 'test-token');
     expect(harness.auth.clears, 0);
+    delayed.complete(PlaybackSettingsResponse(repeatMode: 'one'));
+    await Future<void>.delayed(Duration.zero);
+    expect(harness.controller.authState.status, SessionStatus.serverUnavailable);
+
+    connection.pendingPlaybackSettings = null;
+    await harness.controller.restoreSession();
+    expect(harness.controller.authState.isAuthorized, isTrue);
   });
 
   test('one failed health probe keeps the session and two consecutive failures make the server unavailable', () async {

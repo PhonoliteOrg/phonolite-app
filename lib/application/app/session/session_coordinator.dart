@@ -429,9 +429,11 @@ class _SessionCoordinator {
     _setSessionStatus(SessionStatus.checking, error: null);
 
     try {
-      await _restoreSessionInternal(revision).timeout(AppController.storedSessionRestoreTimeout);
+      await _restoreSessionInternal(revision, Stopwatch()..start()).timeout(AppController.storedSessionRestoreTimeout);
     } on TimeoutException {
       if (_isRestoreSessionCurrent(revision)) {
+        _sessionRestores.advance();
+        _restoringSession = false;
         _host._pushMessage(
           'Auto-login timed out after ${AppController.storedSessionRestoreTimeout.inSeconds}s.',
           level: LogLevel.warning,
@@ -581,7 +583,7 @@ class _SessionCoordinator {
     return !_host._disposed && _sessionRestores.isCurrent(revision);
   }
 
-  Future<void> _restoreSessionInternal(int revision) async {
+  Future<void> _restoreSessionInternal(int revision, Stopwatch elapsed) async {
     final AuthCredentials? credentials;
 
     try {
@@ -614,6 +616,7 @@ class _SessionCoordinator {
         _reportSavedCredentialsFailure('remove the empty saved sign-in', err);
       }
 
+      if (!_isRestoreSessionCurrent(revision)) return;
       _host.connection.setToken(null);
       _setSessionStatus(SessionStatus.offline, error: null);
 
@@ -644,9 +647,15 @@ class _SessionCoordinator {
       await _host._refreshLocalStats();
     }
 
+    if (!_isRestoreSessionCurrent(revision)) return;
+    final remaining = AppController.storedSessionRestoreTimeout - elapsed.elapsed;
+    if (remaining <= Duration.zero) throw TimeoutException('Session restore timed out');
+
     try {
       final settings = await _host.connection.fetchPlaybackSettings(
-        timeout: AppController._storedSessionRequestTimeout,
+        timeout: remaining < AppController._storedSessionRequestTimeout
+            ? remaining
+            : AppController._storedSessionRequestTimeout,
         retryable: false,
       );
 
