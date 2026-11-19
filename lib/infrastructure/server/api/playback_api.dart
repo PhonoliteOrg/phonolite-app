@@ -52,7 +52,7 @@ class PlaybackApi extends JsonApiEndpoint {
     final uri = Uri.parse('${transport.baseUrl}/library/shuffle/sessions/$id?client_id=$client');
     final headers = transport.buildHeaders();
     // Best-effort cleanup must not change availability for active playback.
-    await transport.client.delete(uri, headers: headers).timeout(ApiTransport.defaultRequestTimeout);
+    await transport.sendBuffered('DELETE', uri, configure: (r) => r.headers.addAll(headers));
   }
 
   Future<List<Track>> fetchShuffleTracks({

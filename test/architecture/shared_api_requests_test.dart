@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,35 @@ import 'package:phonolite_app/infrastructure/server/transport/api_response_decod
 import 'package:phonolite_app/infrastructure/server/transport/api_transport.dart';
 
 void main() {
+  for (final stallBody in [false, true]) {
+    test('retry aborts a stalled ${stallBody ? 'body' : 'header'} before starting the next request', () async {
+      final events = <String>[];
+      final client = MockClient.streaming((request, _) async {
+        if (events.isNotEmpty) {
+          events.add('retry');
+          return http.StreamedResponse(Stream.value(utf8.encode('{}')), 200);
+        }
+        events.add('start');
+        final aborted = (request as http.Abortable).abortTrigger!;
+        if (!stallBody) {
+          await aborted;
+          events.add('abort');
+          throw http.RequestAbortedException(request.url);
+        }
+        final body = StreamController<List<int>>();
+        unawaited(aborted.then((_) {
+          events.add('abort');
+          return body.close();
+        }));
+        return http.StreamedResponse(body.stream, 200);
+      });
+      final transport = _ImmediateRetryTransport(client);
+      addTearDown(client.close);
+      expect(await transport.get('/items', timeout: const Duration(milliseconds: 40)), isEmpty);
+      expect(events, ['start', 'abort', 'retry']);
+    });
+  }
+
   test('GET and POST lists share flat and items-envelope decoding', () async {
     for (final body in [
       jsonEncode([

@@ -95,10 +95,12 @@ class CollectionsApi extends JsonApiEndpoint {
     final encoded = ApiTransport.encodePathSegment(playlistId);
 
     final response = await transport.executeRequest(
-      () => transport.client.put(
+      () => transport.sendBuffered(
+        'PUT',
         Uri.parse('${transport.baseUrl}/library/playlists/$encoded/cover'),
-        headers: transport.buildHeaders(contentTypeValue: contentType),
-        body: bytes,
+        configure: (r) => r
+          ..headers.addAll(transport.buildHeaders(contentTypeValue: contentType))
+          ..bodyBytes = bytes,
       ),
       label: 'PUT playlist cover',
     );
@@ -110,9 +112,10 @@ class CollectionsApi extends JsonApiEndpoint {
     final encoded = ApiTransport.encodePathSegment(playlistId);
 
     final response = await transport.executeRequest(
-      () => transport.client.delete(
+      () => transport.sendBuffered(
+        'DELETE',
         Uri.parse('${transport.baseUrl}/library/playlists/$encoded/cover'),
-        headers: transport.buildHeaders(),
+        configure: (r) => r.headers.addAll(transport.buildHeaders()),
       ),
       label: 'DELETE playlist cover',
     );
@@ -142,7 +145,13 @@ class CollectionsApi extends JsonApiEndpoint {
     final headers = transport.buildHeaders(contentType: true);
     final payload = jsonEncode({'track_ids': trackIds});
     final response = await transport.executeRequest(
-      () => transport.client.delete(uri, headers: headers, body: payload),
+      () => transport.sendBuffered(
+        'DELETE',
+        uri,
+        configure: (r) => r
+          ..headers.addAll(headers)
+          ..body = payload,
+      ),
       label: 'DELETE playlist tracks',
     );
 

@@ -262,7 +262,7 @@ class ApiTransport {
     try {
       final healthUrl = buildHealthUrl(url);
       final base = Uri.tryParse(_baseUrl);
-      final request = http.Request('GET', healthUrl)..followRedirects = false;
+      final headers = <String, String>{};
       // Only the pinned API origin receives a bearer token. Public probes and
       // redirects must never forward credentials to a different destination.
       if (base != null &&
@@ -270,10 +270,17 @@ class ApiTransport {
           healthUrl.origin == base.origin &&
           healthUrl.path == '${base.path.replaceAll(RegExp(r'/+$'), '')}/health' &&
           hasTrustedTransport) {
-        request.headers.addAll(authorizationHeaders);
+        headers.addAll(authorizationHeaders);
       }
 
-      final response = await (() async => http.Response.fromStream(await client.send(request)))().timeout(timeout);
+      final response = await sendBuffered(
+        'GET',
+        healthUrl,
+        timeout: timeout,
+        configure: (request) => request
+          ..followRedirects = false
+          ..headers.addAll(headers),
+      );
 
       final success = response.statusCode >= 200 && response.statusCode < 300;
 
@@ -388,27 +395,43 @@ class ApiTransport {
     Uri url, {
     required Duration timeout,
     void Function(http.AbortableRequest request)? configure,
-  }) {
+  }) => _send(method, url, timeout, configure, (response) => response);
+
+  /// Keeps the abort trigger alive until the entire body has been received.
+  Future<http.Response> sendBuffered(
+    String method,
+    Uri url, {
+    Duration timeout = defaultRequestTimeout,
+    void Function(http.AbortableRequest request)? configure,
+  }) => _send(method, url, timeout, configure, http.Response.fromStream);
+
+  Future<R> _send<R>(
+    String method,
+    Uri url,
+    Duration timeout,
+    void Function(http.AbortableRequest request)? configure,
+    FutureOr<R> Function(http.StreamedResponse response) consume,
+  ) {
     final abort = Completer<void>();
     final request = http.AbortableRequest(method, url, abortTrigger: abort.future);
-
     configure?.call(request);
 
+    // IOClient uses the trigger both before headers arrive and during body streaming.
     return client
         .send(request)
+        .then<R>(consume)
         .timeout(
           timeout,
           onTimeout: () {
             abort.complete();
-
-            throw TimeoutException('$method ${url.path} timed out', timeout);
+            throw TimeoutException('$method timed out', timeout);
           },
         );
   }
 
   Future<void> delete(String path) async {
     final response = await executeRequest(
-      () => client.delete(Uri.parse('$_baseUrl$path'), headers: buildHeaders()),
+      () => sendBuffered('DELETE', Uri.parse('$_baseUrl$path'), configure: (r) => r.headers.addAll(buildHeaders())),
       label: 'DELETE $path',
     );
 
@@ -427,8 +450,8 @@ class ApiTransport {
     return headers;
   }
 
-  /// Sends [request], retrying a retryable request after timeouts, connection
-  /// failures, 429 and 5xx. A streamed body is released before each retry; the
+  /// Each [request] owns its deadline and cancellation. Retryable requests are retried after timeouts,
+  /// connection failures, 429 and 5xx. A streamed body is released before each retry; the
   /// returned response's body belongs to the caller. [beforeRetry] runs after
   /// each retry delay; it throws to stop retrying, for example when the request
   /// belongs to a session that has since changed.
@@ -457,7 +480,7 @@ class ApiTransport {
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        final response = await request().timeout(timeout);
+        final response = await request();
 
         final retryableStatus = response.statusCode == 429 || (response.statusCode >= 500 && response.statusCode < 600);
 
@@ -563,7 +586,7 @@ class ApiTransport {
     final headers = buildHeaders();
 
     return executeRequest(
-      () => client.get(uri, headers: headers),
+      () => sendBuffered('GET', uri, timeout: timeout, configure: (r) => r.headers.addAll(headers)),
       label: 'GET $path',
       retryable: retryable,
       timeout: timeout,
@@ -574,7 +597,14 @@ class ApiTransport {
     final body = jsonEncode(payload);
 
     return executeRequest(
-      () => client.post(Uri.parse('$_baseUrl$path'), headers: buildHeaders(contentType: true), body: body),
+      () => sendBuffered(
+        'POST',
+        Uri.parse('$_baseUrl$path'),
+        timeout: timeout,
+        configure: (r) => r
+          ..headers.addAll(buildHeaders(contentType: true))
+          ..body = body,
+      ),
       label: 'POST $path',
       timeout: timeout,
     );
