@@ -18,6 +18,11 @@ class ArtworkPlaceholder extends StatelessWidget {
     this.shape = BoxShape.rectangle,
   });
 
+  static String initial(String? title) {
+    final text = title?.trim() ?? '';
+    return text.isEmpty ? '?' : text.characters.first.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) => Container(
     width: size,

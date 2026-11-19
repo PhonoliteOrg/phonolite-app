@@ -26,7 +26,7 @@ class ArtistAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+    final initial = ArtworkPlaceholder.initial(name);
     final placeholder = ArtworkPlaceholder(label: initial, size: size, fontSize: size / 2.4, shape: BoxShape.circle);
     final imagePath = imageUrl?.trim();
 

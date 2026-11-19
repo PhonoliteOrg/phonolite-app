@@ -55,12 +55,7 @@ class AlbumArt extends StatelessWidget {
         showPlaceholderWhileLoading: true,
         retryOnError: scheme == 'http' || scheme == 'https',
         placeholder:
-            placeholder ??
-            ArtworkPlaceholder(
-              label: title.isNotEmpty ? title.substring(0, 1).toUpperCase() : '?',
-              size: size,
-              fontSize: size / 3,
-            ),
+            placeholder ?? ArtworkPlaceholder(label: ArtworkPlaceholder.initial(title), size: size, fontSize: size / 3),
       ),
     );
   }

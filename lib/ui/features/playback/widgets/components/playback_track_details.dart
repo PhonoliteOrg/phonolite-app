@@ -12,6 +12,7 @@ import 'package:phonolite_app/ui/shared/design_system/theme/color_opacity.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_fonts.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
 import 'package:phonolite_app/ui/shared/music/artwork/album_art.dart';
+import 'package:phonolite_app/ui/shared/music/artwork/artwork_placeholder.dart';
 
 class PlaybackIntelZone extends StatelessWidget {
   final Track? track;
@@ -147,7 +148,7 @@ class PlaybackAlbumArtThumb extends StatelessWidget {
       color: ObsidianPalette.obsidianGlass.withByteOpacity(0.6),
       alignment: Alignment.center,
       child: Text(
-        (track?.title.isNotEmpty == true) ? track!.title.substring(0, 1).toUpperCase() : '?',
+        ArtworkPlaceholder.initial(track?.title),
         style: TextStyle(fontFamily: ObsidianFonts.display, fontSize: s(20), fontWeight: FontWeight.w700),
       ),
     );
