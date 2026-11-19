@@ -3,6 +3,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include "runner/bootstrap/window_bindings.h"
 #include "runner/infrastructure/flutter/directories_channel_adapter.h"
 #include "runner/infrastructure/flutter/window_constraints_channel_adapter.h"
 #include "runner/infrastructure/shell/directory_launcher.h"
@@ -37,9 +38,7 @@ class FlutterHost {
 
   FlView* view_ = nullptr;     // Borrowed from the window's container.
   FlEngine* engine_ = nullptr; // Owned until handlers are detached, even during view disposal.
-  gulong first_frame_handler_ = 0;
-  gulong window_destroy_handler_ = 0;
-  gulong view_destroy_handler_ = 0;
+  WindowBindings bindings_;
 };
 
 } // namespace phonolite

@@ -21,8 +21,8 @@ object MediaServiceConnectionTest {
   private fun aBoundServiceRequestsStartedOwnershipOnce() {
     val fixture = Fixture()
     fixture.connection.attach(fixture.observer)
-    fixture.connection.publish()
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 1)
     check(fixture.observer.publications == 2)
@@ -30,9 +30,9 @@ object MediaServiceConnectionTest {
 
   private fun aPendingStartSurvivesAttachment() {
     val fixture = Fixture()
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
     fixture.connection.attach(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 1)
     check(fixture.observer.publications == 1)
@@ -42,7 +42,7 @@ object MediaServiceConnectionTest {
     val fixture = Fixture()
     fixture.connection.attach(fixture.observer)
     fixture.connection.markStarted(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 0)
     check(fixture.observer.publications == 1)
@@ -57,7 +57,7 @@ object MediaServiceConnectionTest {
     check(fixture.stops == 1)
     check(fixture.observer.clears == 1)
 
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
     check(fixture.starts == 1)
   }
 
@@ -66,7 +66,7 @@ object MediaServiceConnectionTest {
     fixture.connection.attach(fixture.observer)
     fixture.connection.markStarted(fixture.observer)
     fixture.connection.detach(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 1)
     check(fixture.observer.publications == 0)
@@ -75,23 +75,24 @@ object MediaServiceConnectionTest {
   private fun aLateStartAcknowledgementCannotUndoClear() {
     val fixture = Fixture()
     fixture.connection.attach(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
     fixture.connection.clear()
     fixture.connection.markStarted(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 2)
-    check(fixture.stops == 1)
+    // The outstanding foreground start must reach the service before it may stop.
+    check(fixture.stops == 0)
 
     fixture.connection.markStarted(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
     check(fixture.starts == 2)
 
     fixture.connection.clear()
     fixture.connection.detach(fixture.observer)
     fixture.connection.attach(fixture.observer)
     fixture.connection.markStarted(fixture.observer)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
     check(fixture.starts == 2)
   }
 
@@ -99,11 +100,11 @@ object MediaServiceConnectionTest {
     val fixture = Fixture()
     val previous = Observer()
     fixture.connection.attach(previous)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
     fixture.connection.attach(fixture.observer)
     fixture.connection.markStarted(fixture.observer)
     fixture.connection.detach(previous)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 1)
     check(previous.publications == 1)
@@ -116,7 +117,7 @@ object MediaServiceConnectionTest {
     fixture.connection.attach(previous)
     fixture.connection.attach(fixture.observer)
     fixture.connection.markStarted(previous)
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
 
     check(fixture.starts == 1)
     check(fixture.observer.publications == 1)
@@ -127,12 +128,12 @@ object MediaServiceConnectionTest {
     fixture.connection.attach(fixture.observer)
     fixture.failNextStart = true
 
-    val failure = runCatching { fixture.connection.publish() }.exceptionOrNull()
+    val failure = runCatching { fixture.connection.publish(startIfNeeded = true) }.exceptionOrNull()
     check(failure is IllegalStateException)
     check(fixture.starts == 1)
 
-    fixture.connection.publish()
-    fixture.connection.publish()
+    fixture.connection.publish(startIfNeeded = true)
+    fixture.connection.publish(startIfNeeded = true)
     check(fixture.starts == 2)
     check(fixture.observer.publications == 3)
   }

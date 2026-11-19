@@ -13,58 +13,22 @@ internal class AudioFocusController(
   private val appContext: Context,
   private val audioManager: AudioManager,
   audioAttributes: AudioAttributes,
-  private val onPauseRequested: () -> Unit,
-  private val onResumeRequested: () -> Unit
+  onPauseRequested: () -> Unit,
+  onResumeRequested: () -> Unit
 ) {
-  // Callbacks arrive on the main looper. Ducking is left to the system (API 26+), so CAN_DUCK only
-  // drops ownership; on older releases the stream simply keeps its volume during short prompts.
-  private val focusListener =
-    AudioManager.OnAudioFocusChangeListener { change ->
-      when (change) {
-        AudioManager.AUDIOFOCUS_LOSS -> {
-          hasFocus = false
-          pausedByTransientLoss = false
-          onPauseRequested()
-        }
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-          hasFocus = false
-          pausedByTransientLoss = true
-          onPauseRequested()
-        }
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> hasFocus = false
-        AudioManager.AUDIOFOCUS_GAIN -> {
-          hasFocus = true
-
-          if (pausedByTransientLoss) {
-            pausedByTransientLoss = false
-            onResumeRequested()
-          }
-        }
-      }
-    }
+  private val focus = AudioFocusState(::requestSystemFocus, ::abandonSystemFocus, onPauseRequested, onResumeRequested)
+  private val focusListener = AudioManager.OnAudioFocusChangeListener(focus::onFocusChanged)
   private val noisyReceiver =
     object : BroadcastReceiver() {
       override fun onReceive(context: Context?, intent: Intent?) {
         if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-          pausedByTransientLoss = false
-          onPauseRequested()
+          focus.onNoisy()
         }
       }
     }
 
   @Volatile
   private var noisyRegistered = false
-
-  @Volatile
-  private var hasFocus = false
-
-  @Volatile
-  private var focusRegistered = false
-
-  // Set only by a transient loss so the matching gain resumes. A user pause during the loss cannot be told
-  // apart from the pause this controller requested; a user play re-requests focus and clears it instead.
-  @Volatile
-  private var pausedByTransientLoss = false
 
   private val focusRequest: AudioFocusRequest? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -77,48 +41,28 @@ internal class AudioFocusController(
       null
     }
 
-  fun requestFocus() {
-    if (hasFocus) {
-      return
-    }
+  fun requestFocus() = focus.requestFocus()
 
-    val granted =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        audioManager.requestAudioFocus(focusRequest!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-      } else {
-        @Suppress("DEPRECATION")
-        audioManager.requestAudioFocus(
-          focusListener,
-          AudioManager.STREAM_MUSIC,
-          AudioManager.AUDIOFOCUS_GAIN
-        ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-      }
+  fun abandonFocus() = focus.abandonFocus()
 
-    if (granted) {
-      focusRegistered = true
-      pausedByTransientLoss = false
-    }
-
-    hasFocus = granted
+  private fun requestSystemFocus(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    audioManager.requestAudioFocus(focusRequest!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+  } else {
+    @Suppress("DEPRECATION")
+    audioManager.requestAudioFocus(
+      focusListener,
+      AudioManager.STREAM_MUSIC,
+      AudioManager.AUDIOFOCUS_GAIN
+    ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
   }
 
-  fun abandonFocus() {
-    // A transient loss removes ownership while its request remains registered
-    // for a later gain. Closing the last session must still abandon it.
-    if (!focusRegistered) {
-      return
-    }
-
+  private fun abandonSystemFocus() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       audioManager.abandonAudioFocusRequest(focusRequest!!)
     } else {
       @Suppress("DEPRECATION")
       audioManager.abandonAudioFocus(focusListener)
     }
-
-    focusRegistered = false
-    hasFocus = false
-    pausedByTransientLoss = false
   }
 
   fun registerNoisyReceiver() {

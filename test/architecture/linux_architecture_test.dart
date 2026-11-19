@@ -147,45 +147,6 @@ void main() {
     expect(application, isNot(contains('std::unique_ptr')));
   });
 
-  test('each Linux window releases its handlers while the engine is still owned', () {
-    final host = readProjectFile('$_runner/bootstrap/flutter_host.cc');
-    expectContainsAll(host, const [
-      'g_object_set_data_full(G_OBJECT(window), host_data_key, host, release)',
-      'g_signal_connect(window, "destroy"',
-      'g_signal_connect(view_, "destroy"',
-      'g_object_ref(fl_view_get_engine(view_))',
-      'g_object_set_data(G_OBJECT(window), host_data_key, nullptr)',
-    ]);
-
-    final destruction = host.substring(
-      host.indexOf('FlutterHost::~FlutterHost()'),
-      host.indexOf('void FlutterHost::create('),
-    );
-    expect(destruction.indexOf('directories_.detach()'), lessThan(destruction.indexOf('g_clear_object(&engine_)')));
-    expect(
-      destruction.indexOf('window_constraints_.detach()'),
-      lessThan(destruction.indexOf('g_clear_object(&engine_)')),
-    );
-    expect(destruction, contains('g_signal_handler_disconnect'));
-
-    final adapter = readProjectFile('$_runner/infrastructure/flutter/directories_channel_adapter.cc');
-    final detach = adapter.substring(
-      adapter.indexOf('void DirectoriesChannelAdapter::detach()'),
-      adapter.indexOf('void DirectoriesChannelAdapter::method_call_cb('),
-    );
-    expectContainsAll(detach, const [
-      'if (registered_)',
-      'fl_binary_messenger_set_message_handler_on_channel(',
-      'fl_method_channel_set_method_call_handler(channel_, nullptr, nullptr, nullptr)',
-      'g_clear_object(&channel_)',
-      'g_clear_object(&messenger_)',
-    ]);
-    expect(
-      detach.indexOf('fl_binary_messenger_set_message_handler_on_channel('),
-      lessThan(detach.indexOf('g_clear_object(&channel_)')),
-    );
-  });
-
   test('Linux window constraints validate Dart dimensions and keep GTK content sizing in the shell', () {
     final adapter = readProjectFile('$_runner/infrastructure/flutter/window_constraints_channel_adapter.cc');
     expectContainsAll(adapter, const [

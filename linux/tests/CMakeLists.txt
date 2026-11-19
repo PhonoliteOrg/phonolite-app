@@ -17,6 +17,10 @@ function(configure_check TARGET)
   endif()
 endfunction()
 
+add_executable(window_bindings_test "window_bindings_test.cc")
+configure_check(window_bindings_test)
+add_test(NAME window_bindings COMMAND window_bindings_test)
+
 add_executable(directory_open_result_test "directory_open_result_test.cc")
 configure_check(directory_open_result_test)
 add_test(NAME directory_open_result COMMAND directory_open_result_test)

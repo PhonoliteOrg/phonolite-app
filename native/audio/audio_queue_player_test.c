@@ -12,6 +12,8 @@ struct TestAudioQueue {
   int pending_count;
   int bytes_per_frame;
   int starts;
+  bool stopped;
+  bool timeline_active;
   bool running;
   bool hold_buffers;
   bool clock_valid;
@@ -43,11 +45,13 @@ OSStatus AudioQueueNewOutput(const AudioStreamBasicDescription *format, AudioQue
 }
 
 OSStatus AudioQueueCreateTimeline(AudioQueueRef queue, AudioQueueTimelineRef *timeline) {
+  queue->timeline_active = true;
   *timeline = queue;
   return noErr;
 }
 OSStatus AudioQueueDisposeTimeline(AudioQueueRef queue, AudioQueueTimelineRef timeline) {
-  assert(timeline == queue);
+  assert(timeline == queue && queue->timeline_active);
+  queue->timeline_active = false;
   return noErr;
 }
 OSStatus AudioQueueGetCurrentTime(AudioQueueRef queue, AudioQueueTimelineRef timeline,
@@ -74,12 +78,13 @@ OSStatus AudioQueueReset(AudioQueueRef queue) {
 }
 OSStatus AudioQueueStop(AudioQueueRef queue, Boolean immediate) {
   assert(immediate);
+  queue->stopped = true;
   queue->running = false;
   acquire_buffers(queue);
   return noErr;
 }
 OSStatus AudioQueueDispose(AudioQueueRef queue, Boolean immediate) {
-  assert(immediate && queue->pending_count == 0);
+  assert(immediate && queue->stopped && !queue->timeline_active && queue->pending_count == 0);
   free(queue);
   current_queue = NULL;
   return noErr;
@@ -177,6 +182,7 @@ static void test_retained_buffer_capacity(void) {
   assert(audio_queue_player_write32(player, pcm, 1) == -3);
   acquire_buffers(current_queue);
   assert(audio_queue_player_write32(player, pcm, 1) == 0);
+  assert(current_queue->pending_count == 1); /* Stop must retire this callback before disposal. */
   audio_queue_player_close(player);
   assert(allocated_buffers == 0);
 }

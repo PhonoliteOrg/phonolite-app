@@ -150,24 +150,7 @@ void main() {
     }
   });
 
-  test('macOS queue generation and synchronous disposal preserve the callback context lifetime', () {
-    final queue = readProjectFile('$_native/audio_queue_player.c');
-    final close = queue.substring(
-      queue.indexOf('void audio_queue_player_close('),
-      queue.indexOf('int32_t audio_queue_player_write('),
-    );
 
-    expect(close.indexOf('AudioQueueDispose(player->queue, true)'), lessThan(close.indexOf('free(player)')));
-    expectContainsAll(queue, const [
-      'queue_full = -3',
-      'entry->generation == player->generation',
-      'phonolite_progress_collect(&entry->progress, player->generation, valid, frame)',
-      'atomic_store(&player->in_flight, 0)',
-      'player->pending_done_samples = 0;',
-      'AudioQueueReset(player->queue)',
-      'memcpy(buffer->mAudioData, samples, byte_size)',
-    ]);
-  });
 }
 
 Iterable<File> _files(String directory) => Directory(directory).listSync(recursive: true).whereType<File>();

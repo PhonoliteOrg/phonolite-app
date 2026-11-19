@@ -14,22 +14,9 @@ FlutterHost::FlutterHost(GtkApplication* application)
       window_constraints_([this](int width, int height) { window_.set_minimum_content_size(width, height); }) {}
 
 FlutterHost::~FlutterHost() {
-  window_constraints_.detach();
-  directories_.detach();
-
-  if (first_frame_handler_ != 0) {
-    g_signal_handler_disconnect(view_, first_frame_handler_);
-  }
-
-  if (view_destroy_handler_ != 0) {
-    g_signal_handler_disconnect(view_, view_destroy_handler_);
-  }
-
-  if (window_destroy_handler_ != 0) {
-    g_signal_handler_disconnect(window_.window(), window_destroy_handler_);
-  }
-
-  g_clear_object(&engine_);
+  bindings_.release(
+      window_constraints_, directories_, [this](gulong id) { g_signal_handler_disconnect(view_, id); },
+      [this](gulong id) { g_signal_handler_disconnect(window_.window(), id); }, [this] { g_clear_object(&engine_); });
 }
 
 void FlutterHost::create(GtkApplication* application, gchar** dart_entrypoint_arguments) noexcept {
@@ -38,7 +25,7 @@ void FlutterHost::create(GtkApplication* application, gchar** dart_entrypoint_ar
   g_object_set_data_full(G_OBJECT(window), host_data_key, host, release);
 
   // A normal destroy handler runs before GTK's default child destruction.
-  host->window_destroy_handler_ = g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), host);
+  host->bindings_.window_destroy = g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), host);
   host->assemble(dart_entrypoint_arguments);
 }
 
@@ -92,8 +79,8 @@ void FlutterHost::assemble(gchar** dart_entrypoint_arguments) {
   gtk_widget_show(GTK_WIDGET(view_));
   window_.set_content(GTK_WIDGET(view_));
 
-  first_frame_handler_ = g_signal_connect(view_, "first-frame", G_CALLBACK(on_first_frame), this);
-  view_destroy_handler_ = g_signal_connect(view_, "destroy", G_CALLBACK(on_view_destroy), this);
+  bindings_.first_frame = g_signal_connect(view_, "first-frame", G_CALLBACK(on_first_frame), this);
+  bindings_.view_destroy = g_signal_connect(view_, "destroy", G_CALLBACK(on_view_destroy), this);
   gtk_widget_realize(GTK_WIDGET(view_));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view_));

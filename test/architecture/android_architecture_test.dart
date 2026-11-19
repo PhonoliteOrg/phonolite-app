@@ -91,20 +91,7 @@ void main() {
     expectContainsAll(pendingIntents, const ['FLAG_UPDATE_CURRENT', 'FLAG_IMMUTABLE']);
   });
 
-  test('Android focus loss permits reacquisition while preserving final registration cleanup', () {
-    final focus = _native('infrastructure/audio/AudioFocusController.kt');
-    final loss = focus.substring(focus.indexOf('AUDIOFOCUS_LOSS ->'), focus.indexOf('AUDIOFOCUS_GAIN ->'));
 
-    expect(loss.indexOf('hasFocus = false'), greaterThanOrEqualTo(0));
-    expect(loss.indexOf('hasFocus = false'), lessThan(loss.indexOf('onPauseRequested()')));
-    expect(loss, isNot(contains('focusRegistered = false')));
-    expect(focus, contains('if (hasFocus)'));
-
-    final abandon = focus.substring(focus.indexOf('fun abandonFocus()'), focus.indexOf('fun registerNoisyReceiver()'));
-    expect(abandon, contains('if (!focusRegistered)'));
-    expect(abandon.indexOf('abandonAudioFocusRequest('), lessThan(abandon.indexOf('focusRegistered = false')));
-    expectContainsAll(abandon, const ['focusRegistered = false', 'hasFocus = false']);
-  });
 }
 
 String _native(String relativePath) => readProjectFile('$_root$relativePath');

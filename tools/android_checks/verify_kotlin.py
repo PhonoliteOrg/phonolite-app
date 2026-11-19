@@ -22,6 +22,7 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = APP_ROOT / "android/app/src"
 TEST_MAINS = (
     "com.phonoliteorg.phonolite_app.bootstrap.RendererSelectorTest",
+    "com.phonoliteorg.phonolite_app.infrastructure.audio.AudioFocusStateTest",
     "com.phonoliteorg.phonolite_app.infrastructure.audio.AudioPlaybackProgressTest",
     "com.phonoliteorg.phonolite_app.application.controllers.media.NativeMediaControllerTest",
     "com.phonoliteorg.phonolite_app.application.controllers.vehicle.VehicleBrowseControllerTest",

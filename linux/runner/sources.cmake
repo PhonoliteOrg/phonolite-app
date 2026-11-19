@@ -3,6 +3,7 @@ set(PHONOLITE_RUNNER_SOURCES
   "main.cc"
   "bootstrap/my_application.h"
   "bootstrap/my_application.cc"
+  "bootstrap/window_bindings.h"
   "bootstrap/flutter_host.h"
   "bootstrap/flutter_host.cc"
   "data/models/directories/directory_open_result.h"
