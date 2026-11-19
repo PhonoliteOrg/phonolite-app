@@ -160,7 +160,7 @@ class _LocalPlaylistStore {
       final extension = OfflineLibraryStorage.extensionFromImageContentType(imageEdit.contentType);
       final file = await _host.playlistArtFile(playlistId: playlistId, extension: extension);
 
-      await file.writeAsBytes(bytes, flush: true);
+      await replaceFileAtomically(file, (temporary) => temporary.writeAsBytes(bytes, flush: true));
       nextPath = file.absolute.path;
     }
 

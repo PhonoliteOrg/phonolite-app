@@ -11,6 +11,8 @@ import 'package:phonolite_app/data/models/playback/shuffle_mode.dart';
 import 'package:phonolite_app/data/storage/playback/playback_resume_storage.dart';
 import 'package:phonolite_app/data/storage/preferences/settings_files.dart';
 
+import '../support/interrupted_file_write.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -121,16 +123,12 @@ void main() {
 
   test('interrupted atomic replacement leaves the previous snapshot readable', () async {
     await storage.writeLocal(DevicePlaybackSnapshot(checkpoint: _checkpoint('before')));
-    final blocker = Directory('${directory.path}/playback_resume.json.tmp');
-    await blocker.create();
-
     await expectLater(
-      storage.writeLocal(DevicePlaybackSnapshot(checkpoint: _checkpoint('after'))),
+      interruptWritesIn(directory, () => storage.writeLocal(DevicePlaybackSnapshot(checkpoint: _checkpoint('after')))),
       throwsA(isA<FileSystemException>()),
     );
     expect((await storage.readLocal())!.checkpoint!.trackId, 'before');
 
-    await blocker.delete();
     await storage.writeLocal(DevicePlaybackSnapshot(checkpoint: _checkpoint('recovered')));
     expect((await storage.readLocal())!.checkpoint!.trackId, 'recovered');
   });

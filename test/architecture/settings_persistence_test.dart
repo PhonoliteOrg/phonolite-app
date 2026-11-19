@@ -38,6 +38,15 @@ void main() {
   });
   tearDown(() => temp.delete(recursive: true));
 
+  test('a transient read error preserves every existing preference key', () async {
+    final settings = _UnreadableSettings(files);
+    await settings.write({'repeat_mode': 'one', 'volume': 1});
+    final disk = await files.resolve(settings.name);
+    final original = await disk.readAsBytes();
+    await expectLater(settings.update((map) => map['volume'] = 0.5), throwsA(isA<FileSystemException>()));
+    expect(await disk.readAsBytes(), original);
+  });
+
   test('a failed shared file update does not poison queued updates', () async {
     final first = JsonSettingsFile(name: 'shared.json', files: files);
     final second = JsonSettingsFile(name: 'shared.json', files: files);
@@ -272,4 +281,11 @@ void main() {
       }
     });
   });
+}
+
+class _UnreadableSettings extends JsonSettingsFile {
+  _UnreadableSettings(SettingsFiles files) : super(name: 'playback_prefs.json', files: files, atomicWrites: true);
+
+  @override
+  Future<Map<String, dynamic>?> read({File? source}) async => throw const FileSystemException('Read interrupted');
 }

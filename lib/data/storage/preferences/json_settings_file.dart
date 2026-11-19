@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:phonolite_app/data/files/atomic_file.dart';
 import 'package:phonolite_app/data/storage/preferences/settings_files.dart';
 
 /// The file and JSON mechanics shared by preference stores.
@@ -20,19 +21,19 @@ class JsonSettingsFile {
   Future<Map<String, dynamic>?> read({File? source}) async {
     final file = source ?? await files.resolve(name);
 
-    if (!await file.exists()) {
+    final List<int> bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } on PathNotFoundException {
       return null;
     }
 
-    // File.readAsString reports malformed UTF-8 as a FileSystemException. Decoding the bytes here makes every
-    // kind of corrupt content a FormatException, so stores can tell it apart from a file they cannot read now.
-    final decoded = jsonDecode(utf8.decode(await file.readAsBytes()));
-
+    // Decode separately so malformed UTF-8 and malformed JSON both report corrupt content.
+    final decoded = jsonDecode(utf8.decode(bytes));
     return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
   }
 
-  /// Replace the whole file, queued behind any in-flight [write] or [update] to the same file so
-  /// concurrent writers never share the temporary file of an atomic replacement.
+  /// Replace the whole file after any in-flight [write] or [update] to the same path.
   Future<void> write(Map<String, dynamic> value) async {
     final file = await files.resolve(name, createDirectory: true);
 
@@ -41,10 +42,7 @@ class JsonSettingsFile {
 
   /// Preserve unrelated keys and serialize updates across store instances.
   ///
-  /// An unreadable previous value is replaced by a new map. The store can
-  /// report that recovery through [onReadError]; write failures still propagate
-  /// to its own persistence error policy. A failed update never poisons the
-  /// queue for later updates.
+  /// Only malformed content is replaced. I/O failures leave the previous file intact.
   Future<void> update(
     void Function(Map<String, dynamic> value) change, {
     void Function(Object error)? onReadError,
@@ -56,8 +54,8 @@ class JsonSettingsFile {
 
       try {
         value = await read(source: file);
-      } on Object catch (error) {
-        // Recovery is documented above: the unreadable value is replaced and the store may report it.
+      } on FormatException catch (error) {
+        // The next explicit update repairs corrupt JSON.
         onReadError?.call(error);
       }
 
@@ -102,10 +100,6 @@ class JsonSettingsFile {
       return;
     }
 
-    final temporary = File('${file.path}.tmp');
-
-    await temporary.writeAsString(encoded, flush: true);
-
-    await temporary.rename(file.path);
+    await replaceFileAtomically(file, (temporary) => temporary.writeAsString(encoded, flush: true));
   }
 }
