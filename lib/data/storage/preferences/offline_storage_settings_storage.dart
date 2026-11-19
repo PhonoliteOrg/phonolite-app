@@ -22,64 +22,39 @@ class OfflineStorageSettingsStorage {
   JsonSettingsFile get _file => JsonSettingsFile(name: _fileName, files: _files, atomicWrites: true);
 
   Future<OfflineStorageSettings> read() async {
-    if (kIsWeb) {
-      return const OfflineStorageSettings();
-    }
-
-    final OfflineStorageSettings settings;
-
-    try {
-      settings = await _readFromDisk();
-    } on FormatException catch (err) {
-      // Content that does not decode is permanently unreadable, so it reads as the default locations and the
-      // next location update replaces the file. A file that cannot be read right now (a FileSystemException)
-      // propagates instead: treating it as the defaults would open another library and let a later update
-      // overwrite the configured paths.
-      AppLogger.warning('Offline storage settings are corrupt; using the default locations: $err');
-
-      return const OfflineStorageSettings();
-    }
-
-    if (!usesManagedStoragePaths) {
-      return settings;
-    }
-
-    if (settings.metadataDirectory != null || settings.downloadsDirectory != null) {
-      try {
-        await write(const OfflineStorageSettings());
-      } on Object catch (_) {
-        // Managed platforms always use the default locations, so stale paths left in the file change nothing;
-        // write() has logged the failure and the next read retries clearing them.
-      }
-    }
-
-    return const OfflineStorageSettings();
+    if (kIsWeb || usesManagedStoragePaths) return const OfflineStorageSettings();
+    return readRaw();
   }
 
   Future<OfflineStorageSettings> readRaw() async {
-    if (kIsWeb) {
-      return const OfflineStorageSettings();
-    }
-
+    if (kIsWeb) return const OfflineStorageSettings();
     try {
       return await _readFromDisk();
-    } on Object catch (err) {
-      // Only used to find legacy paths to migrate; without them there is nothing to migrate.
-      AppLogger.warning('Failed to read raw offline storage settings: $err');
-
+    } on FormatException catch (error) {
+      // Corrupt content has no recoverable paths. Transient I/O failures propagate.
+      AppLogger.warning('Offline storage settings are corrupt: $error');
       return const OfflineStorageSettings();
     }
   }
 
+  /// Only the migration that copied a source may retire its saved location.
+  Future<void> finishMigration({String? metadataDirectory, String? downloadsDirectory}) => _file.update((value) {
+    final saved = OfflineStorageSettings.fromJson(value);
+    if (metadataDirectory != null && saved.metadataDirectory == metadataDirectory) {
+      value.remove('metadata_directory');
+    }
+    if (downloadsDirectory != null && saved.downloadsDirectory == downloadsDirectory) {
+      value.remove('downloads_directory');
+    }
+  });
+
   Future<void> write(OfflineStorageSettings settings) async {
-    if (kIsWeb) {
+    if (kIsWeb || usesManagedStoragePaths) {
       return;
     }
 
     try {
-      final next = usesManagedStoragePaths ? const OfflineStorageSettings() : settings;
-
-      await _file.write(next.toJson());
+      await _file.write(settings.toJson());
     } catch (err) {
       AppLogger.warning('Failed to persist offline storage settings: $err');
 

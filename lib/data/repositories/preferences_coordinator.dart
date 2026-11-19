@@ -205,6 +205,8 @@ class PreferencesCoordinator implements LogDirectoryPreferences {
   bool get usesManagedOfflineDirectories => _offline.usesManagedStoragePaths;
   Future<OfflineStorageSettings> loadOfflineDirectories() => _offline.read();
   Future<OfflineStorageSettings> loadLegacyOfflineDirectories() => _offline.readRaw();
+  Future<void> finishOfflineMigration({String? metadataDirectory, String? downloadsDirectory}) =>
+      _offline.finishMigration(metadataDirectory: metadataDirectory, downloadsDirectory: downloadsDirectory);
   Future<void> saveOfflineDirectories(OfflineStorageSettings value) => _offline.write(value);
 
   @override

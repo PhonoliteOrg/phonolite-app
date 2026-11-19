@@ -158,7 +158,7 @@ void main() {
   );
 
   test(
-    'managed storage clears saved overrides in the injected location',
+    'managed reads keep saved locations available to migration',
     () async {
       final unmanaged = OfflineStorageSettingsStorage(
         files: files,
@@ -176,7 +176,7 @@ void main() {
       );
       expect((await managed.readRaw()).metadataDirectory, isNotNull);
       expect((await managed.read()).metadataDirectory, isNull);
-      expect((await unmanaged.read()).downloadsDirectory, isNull);
+      expect((await unmanaged.read()).downloadsDirectory, temp.path);
       expect(
         await (await files.resolve('offline_storage.json')).exists(),
         isTrue,

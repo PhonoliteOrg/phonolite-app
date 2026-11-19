@@ -11,8 +11,6 @@ class _OfflineStorageRelocator {
     if (_usesManagedStoragePaths) {
       final defaultRoot = await _defaultOfflineRoot();
 
-      await _host.preferences.loadOfflineDirectories();
-
       return OfflineStorageLocations(
         metadataDirectory: defaultRoot.path,
         downloadsDirectory: defaultRoot.path,
@@ -42,13 +40,7 @@ class _OfflineStorageRelocator {
     Object? metadataDirectory = OfflineLibraryStorage._storageUnset,
     Object? downloadsDirectory = OfflineLibraryStorage._storageUnset,
   }) async {
-    if (kIsWeb) {
-      return;
-    }
-
-    if (_usesManagedStoragePaths) {
-      await _host.preferences.saveOfflineDirectories(const OfflineStorageSettings());
-
+    if (kIsWeb || _usesManagedStoragePaths) {
       return;
     }
 
@@ -103,32 +95,20 @@ class _OfflineStorageRelocator {
 
     final defaultRoot = await _defaultOfflineRoot();
 
+    // Propagate copy failures so startup cannot reconcile downloads against an incomplete library.
     if (legacyMetadataPath != null) {
-      try {
-        await _copyMetadataFilesIfNeeded(fromDirectory: Directory(legacyMetadataPath), toDirectory: defaultRoot);
-      } on Object catch (err) {
-        // Migration copies and never deletes, so the legacy files remain for a later attempt.
-        AppLogger.warning('Failed to migrate managed offline metadata storage: $err');
-      }
+      final source = Directory(legacyMetadataPath);
+      if (!await source.exists()) throw FileSystemException('Legacy metadata directory unavailable', source.path);
+      await _copyMetadataFilesIfNeeded(fromDirectory: source, toDirectory: defaultRoot);
+      await _host.preferences.finishOfflineMigration(metadataDirectory: legacyMetadataPath);
     }
 
     if (legacyDownloadsPath != null) {
-      try {
-        await _copyServerDownloadDirectoriesIfNeeded(
-          fromDirectory: Directory(legacyDownloadsPath),
-          toDirectory: defaultRoot,
-        );
-      } on Object catch (err) {
-        // Migration copies and never deletes, so the legacy files remain for a later attempt.
-        AppLogger.warning('Failed to migrate managed offline download storage: $err');
-      }
-    }
-
-    try {
-      await _host.preferences.saveOfflineDirectories(const OfflineStorageSettings());
-    } on Object catch (err) {
-      // Stale legacy paths only make the next launch repeat this migration.
-      AppLogger.warning('Failed to clear migrated offline storage settings: $err');
+      await _copyServerDownloadDirectoriesIfNeeded(
+        fromDirectory: Directory(legacyDownloadsPath),
+        toDirectory: defaultRoot,
+      );
+      await _host.preferences.finishOfflineMigration(downloadsDirectory: legacyDownloadsPath);
     }
   }
 
@@ -179,13 +159,16 @@ class _OfflineStorageRelocator {
     final indexTarget = File(_host._join(toDirectory.path, OfflineLibraryStorage._indexFileName));
 
     if (await indexSource.exists() && !await indexTarget.exists()) {
-      await indexSource.copy(indexTarget.path);
+      await replaceFileAtomically(indexTarget, (temporary) => indexSource.copy(temporary.path));
     }
 
-    await _copyDirectoryIfNeeded(
-      fromDirectory: Directory(_host._join(fromDirectory.path, OfflineLibraryStorage._artDirName)),
-      toDirectory: Directory(_host._join(toDirectory.path, OfflineLibraryStorage._artDirName)),
-    );
+    final artwork = Directory(_host._join(fromDirectory.path, OfflineLibraryStorage._artDirName));
+    if (await artwork.exists()) {
+      await _copyDirectoryIfNeeded(
+        fromDirectory: artwork,
+        toDirectory: Directory(_host._join(toDirectory.path, OfflineLibraryStorage._artDirName)),
+      );
+    }
   }
 
   /// Copies [source] to [target] as one consistent SQLite snapshot.
@@ -242,7 +225,7 @@ class _OfflineStorageRelocator {
     required Directory fromDirectory,
     required Directory toDirectory,
   }) async {
-    if (fromDirectory.absolute.path == toDirectory.absolute.path || !(await fromDirectory.exists())) {
+    if (fromDirectory.absolute.path == toDirectory.absolute.path) {
       return;
     }
 
@@ -264,10 +247,6 @@ class _OfflineStorageRelocator {
   }
 
   Future<void> _copyDirectoryIfNeeded({required Directory fromDirectory, required Directory toDirectory}) async {
-    if (!await fromDirectory.exists()) {
-      return;
-    }
-
     await toDirectory.create(recursive: true);
 
     await for (final entity in fromDirectory.list(recursive: false)) {
@@ -285,7 +264,7 @@ class _OfflineStorageRelocator {
         final target = File(targetPath);
 
         if (!await target.exists()) {
-          await entity.copy(target.path);
+          await replaceFileAtomically(target, (temporary) => entity.copy(temporary.path));
         }
       }
     }

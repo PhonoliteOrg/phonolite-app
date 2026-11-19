@@ -384,7 +384,7 @@ void main() {
     });
 
     test(
-      'managed iOS storage ignores saved custom paths and clears overrides',
+      'managed iOS uses its default locations while preserving the legacy migration sources',
       () async {
         final temp = await Directory.systemTemp.createTemp(
           'phonolite_offline_ios_managed_',
@@ -427,8 +427,8 @@ void main() {
         expect(locations.downloadsDirectoryIsDefault, isTrue);
 
         final normalized = await legacySettings.read();
-        expect(normalized.metadataDirectory, isNull);
-        expect(normalized.downloadsDirectory, isNull);
+        expect(normalized.metadataDirectory, Directory('/legacy/metadata').absolute.path);
+        expect(normalized.downloadsDirectory, Directory('/legacy/downloads').absolute.path);
       },
     );
 
@@ -1679,6 +1679,15 @@ void main() {
             ),
           ),
         );
+        // A failed downloads copy can retry even after the metadata copy and a normal locations read.
+        final disconnected = await legacyDownloads.rename('${legacyDownloads.path}.unavailable');
+        await expectLater(managedStorage.migrateManagedStoragePathsIfNeeded(), throwsA(isA<FileSystemException>()));
+        await managedStorage.resolveStorageLocations();
+        final pending = await legacySettings.read();
+        expect(pending.metadataDirectory, isNull);
+        expect(pending.downloadsDirectory, legacyDownloads.path);
+        await disconnected.rename(legacyDownloads.path);
+
         final manager = OfflineDownloadManager(
           connection: ServerConnection(baseUrl: serverBaseUrl),
           storage: managedStorage,
