@@ -13,7 +13,7 @@ flutter pub get
 
 ### Linux
 
-Requires Flutter 3.47 / Dart 3.13 or later, Rust (`rustup` and `cargo`), CMake 3.16 or later, and
+Requires Flutter 3.50 / Dart 3.14 or later, Rust (`rustup` and `cargo`), CMake 3.16 or later, and
 the initialized Opus submodule from the setup commands above. On Ubuntu, install
 the native build tools and plugin development dependencies:
 
@@ -97,7 +97,7 @@ tree validation and the synthetic missing-descendant regression.
 
 ### macOS
 
-Requires Flutter 3.47 / Dart 3.13 or later, macOS 13 or later, Xcode,
+Requires Flutter 3.50 / Dart 3.14 or later, macOS 13 or later, Xcode,
 CMake and Rust. Install both native targets for Intel and Apple Silicon:
 
 ```sh
