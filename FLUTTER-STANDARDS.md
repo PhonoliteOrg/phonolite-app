@@ -136,6 +136,20 @@ When the application runs inside native hosts (mobile, desktop or embedded), eac
 - **Build membership is explicit.** IDE project file references and build phases, build-system source lists, source sets and manifests are executable contracts. A file move updates its build registration, include paths, component names and resource references together.
 - **Native packages keep their boundary.** Packages exposing a C ABI keep their exported symbol names, calling conventions, integer widths, units, opaque handles and matching release functions. Shared native implementation stays in its package rather than being moved into a host.
 
+#### Native subsystems and platform backends
+
+A native subsystem with interchangeable backends has one app-facing capability, one implementation of its shared behavior, and a private contract for the work that varies ([2.6](#26-shared-structures)). A backend may use Vulkan, Metal, Direct3D, or a device-specific SDK.
+
+- **Describe the capability in the app's terms.** Expose typed requests, results, events and session lifetimes that the application can use across platforms. Define units, completion guarantees and failures consistently. Keep SDK types, raw device handles and wire details inside the backend or bridge ([2.10](#210-cross-language-boundaries)). Give optional features named capabilities with their limits so callers can use them when available.
+- **Implement shared behavior once.** Application workflows coordinate capabilities through their public APIs. The subsystem's shared implementation owns common execution policy, such as validation, scheduling and lifecycle transitions. Give the private backend interface the operations that policy needs. Backends implement those operations and manage their SDK resources, device threads and synchronization. Keep high-frequency processing on the native side when it depends on those resources or timing.
+- **Select the backend at assembly.** Register the implementations built into each target, then select among them using the actual device, permissions and requested capabilities. Inject the selected implementation into the subsystem. Report unsupported configurations and temporary unavailability as distinct outcomes. Where fallback or recovery is supported, define the policy in one place and dispose of the failed session before replacing it ([2.9](#29-runtime-and-resource-ownership)).
+- **Compose subsystems through explicit contracts.** Pass typed values, streams or narrow producer and consumer interfaces. A native resource shared between subsystems has a defined owner, supported formats, thread and synchronization rules, and a release or return point. Keep the platform-specific transfer inside the integration and give the coordinating workflow the same contract across backends.
+- **Store code with its owner.** Keep host-specific registration and OS lifecycle integration in the owning host or plugin platform folder. A self-contained native subsystem belongs in a plugin or FFI package with its own build integration. Keep the package's Dart API in `lib/` and its shared native code and private backends together under the subsystem's native source directory. Document the actual package paths and supported targets in the project profile.
+
+For example, a Flutter viewport can open a renderer session, update its scene and resize its output through the same Dart API on every target. One shared renderer plans frame passes and batches draw work. Its Vulkan, Metal and Direct3D backends translate that work into GPU commands and own the GPU resources. A platform adapter presents the result to Flutter where supported, for example through a registered texture. A camera subsystem can supply frames through a typed frame source with explicit buffer ownership so the same workflow can consume them on each target.
+
+Exercise the shared workflow with an injected test backend. Apply the same contract checks to the supported implementations and verify platform-specific behavior on the relevant hardware ([5.3](#53-verification)).
+
 ### 2.5 Pages, presentation and functionality
 
 | Responsibility | Owner |
