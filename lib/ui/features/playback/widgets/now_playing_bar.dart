@@ -20,6 +20,7 @@ import 'package:phonolite_app/ui/features/playback/widgets/modals/output_device_
 import 'package:phonolite_app/ui/features/playback/widgets/modals/shuffle_picker_modal.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/modals/stream_quality_modal.dart';
 import 'package:phonolite_app/ui/features/playlists/widgets/add_to_playlist_modal.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/octagonal_slider_thumb_shape.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
 import 'package:phonolite_app/ui/shared/design_system/surfaces/obsidian_glass_surface.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/color_opacity.dart';
@@ -231,7 +232,7 @@ class NowPlayingBar extends StatelessWidget {
 
     final sliderTheme = SliderTheme.of(context).copyWith(
       trackHeight: s(2),
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: s(5)),
+      thumbShape: OctagonalSliderThumbShape(radius: s(5)),
       overlayShape: SliderComponentShape.noOverlay,
       inactiveTrackColor: Colors.white.withByteOpacity(0.12),
       activeTrackColor: ObsidianPalette.gold,

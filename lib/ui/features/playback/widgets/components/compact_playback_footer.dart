@@ -5,6 +5,7 @@ import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_scrubber.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_volume_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_slider_scope.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/octagonal_slider_thumb_shape.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/color_opacity.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_fonts.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
@@ -47,7 +48,7 @@ class PlaybackCompactFooterRowState extends PlaybackScrubberState<PlaybackCompac
 
     final progressTheme = widget.sliderTheme.copyWith(
       trackHeight: s(5),
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: s(6)),
+      thumbShape: OctagonalSliderThumbShape(radius: s(6)),
       overlayShape: SliderComponentShape.noOverlay,
       inactiveTrackColor: Colors.white.withByteOpacity(0.1),
       activeTrackColor: ObsidianPalette.gold,
@@ -56,7 +57,7 @@ class PlaybackCompactFooterRowState extends PlaybackScrubberState<PlaybackCompac
 
     final volumeTheme = widget.sliderTheme.copyWith(
       trackHeight: s(4),
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: s(5)),
+      thumbShape: OctagonalSliderThumbShape(radius: s(5)),
       overlayShape: SliderComponentShape.noOverlay,
       inactiveTrackColor: Colors.white.withByteOpacity(0.1),
       activeTrackColor: Colors.white.withByteOpacity(0.6),

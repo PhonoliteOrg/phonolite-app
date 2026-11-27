@@ -4,6 +4,7 @@ import 'package:phonolite_app/ui/features/playback/widgets/components/playback_t
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_scrubber.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_slider_scope.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/octagonal_slider_thumb_shape.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/color_opacity.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_fonts.dart';
@@ -34,9 +35,11 @@ class PlaybackProgressBarState extends PlaybackScrubberState<PlaybackProgressBar
 
     final progressTheme = widget.sliderTheme.copyWith(
       trackHeight: s(6),
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: s(7)),
+      thumbShape: OctagonalSliderThumbShape(radius: s(7)),
       thumbColor: Colors.white,
+      // Flutter uses the overlay size to inset the track even with a transparent overlay.
       overlayShape: RoundSliderOverlayShape(overlayRadius: s(18)),
+      overlayColor: Colors.transparent,
       inactiveTrackColor: Colors.white.withByteOpacity(0.1),
       activeTrackColor: ObsidianPalette.gold,
       secondaryActiveTrackColor: ObsidianPalette.gold.withByteOpacity(0.35),

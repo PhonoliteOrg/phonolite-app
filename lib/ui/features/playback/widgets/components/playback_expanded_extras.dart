@@ -9,6 +9,7 @@ import 'package:phonolite_app/ui/features/playback/widgets/components/playback_v
 import 'package:phonolite_app/ui/features/playback/widgets/modals/stream_quality_modal.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_slider_scope.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/octagonal_slider_thumb_shape.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/playlist_add_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
@@ -92,7 +93,7 @@ class PlaybackExpandedExtras extends StatelessWidget {
 
     final volumeTheme = SliderTheme.of(context).copyWith(
       trackHeight: s(7),
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: s(10)),
+      thumbShape: OctagonalSliderThumbShape(radius: s(10)),
       thumbColor: Colors.white,
       overlayShape: SliderComponentShape.noOverlay,
       inactiveTrackColor: Colors.white.withValues(alpha: 0.1),

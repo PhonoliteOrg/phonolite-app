@@ -20,6 +20,7 @@ import 'package:phonolite_app/ui/features/playback/widgets/modals/output_device_
 import 'package:phonolite_app/ui/features/playback/widgets/modals/shuffle_picker_modal.dart';
 import 'package:phonolite_app/ui/features/playlists/widgets/add_to_playlist_modal.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/marquee_text.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/octagonal_slider_thumb_shape.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/obsidian_tap_target.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
@@ -194,7 +195,7 @@ class NowPlayingExpandedSheet extends StatelessWidget {
 
     final sliderTheme = SliderTheme.of(context).copyWith(
       trackHeight: s(10),
-      thumbShape: RoundSliderThumbShape(enabledThumbRadius: s(12)),
+      thumbShape: OctagonalSliderThumbShape(radius: s(12)),
       overlayShape: SliderComponentShape.noOverlay,
       inactiveTrackColor: Colors.white.withByteOpacity(0.12),
       activeTrackColor: ObsidianPalette.gold,
