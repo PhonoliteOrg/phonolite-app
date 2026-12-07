@@ -14,6 +14,7 @@ import 'package:phonolite_app/ui/shared/design_system/controls/lucide_checkbox.d
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_list_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/edit_icon.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/empty_state.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/confirmation_modal.dart';
@@ -125,7 +126,7 @@ class _CustomShuffleSettingsPageState extends BasePageState<CustomShuffleSetting
     return ObsidianListRow(
       leading: _feature.selectionMode
           ? LucideCheckbox(value: selected, onChanged: (_) => _feature.toggleSelection(preset.id))
-          : const Icon(PhonoliteIcons.shuffle, color: ObsidianPalette.textMuted),
+          : const PhonoliteIcon(PhonoliteIcons.shuffle, color: ObsidianPalette.textMuted),
       title: preset.name,
       subtitle: '${preset.artistIds.length} artists · ${preset.genres.length} genres',
       isActive: selected,
@@ -191,7 +192,7 @@ class _CustomShuffleSettingsPageState extends BasePageState<CustomShuffleSetting
       if (local)
         SliverToBoxAdapter(
           child: ObsidianListRow(
-            leading: const Icon(PhonoliteIcons.shuffle, color: ObsidianPalette.textMuted),
+            leading: const PhonoliteIcon(PhonoliteIcons.shuffle, color: ObsidianPalette.textMuted),
             title: 'Local custom shuffle',
             subtitle: '${settings.localArtistIds.length} artists · ${settings.localGenres.length} genres',
             trailing: const EditIcon(),

@@ -287,6 +287,46 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(attempts, 2)
   }
 
+  func testPinnedArtworkRejectsOversizedRemoteAndLocalData() throws {
+    let url = try XCTUnwrap(URL(string: "https://artwork.invalid/oversized"))
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [ArtworkURLProtocol.self]
+    let session = try XCTUnwrap(PinnedArtworkSession.make(
+      url: url, pin: String(repeating: "a", count: 64), configuration: configuration
+    ))
+    defer {
+      session.invalidateAndCancel()
+      ArtworkURLProtocol.respond = nil
+    }
+
+    let oversized = Data(repeating: 0, count: PinnedArtworkSession.maximumArtworkBytes + 1)
+    ArtworkURLProtocol.respond = { _ in (200, oversized) }
+
+    let completed = expectation(description: "oversized artwork rejected")
+    let request = PinnedArtworkSession.request(url: url, token: "secret")
+    let task = try XCTUnwrap(PinnedArtworkSession.artworkTask(in: session, request: request) { data in
+      XCTAssertNil(data)
+      completed.fulfill()
+    })
+    task.resume()
+    wait(for: [completed], timeout: 3)
+
+    let valid = imageData()
+    ArtworkURLProtocol.respond = { _ in (200, valid) }
+    let accepted = expectation(description: "bounded artwork accepted")
+    let validTask = try XCTUnwrap(PinnedArtworkSession.artworkTask(in: session, request: request) { data in
+      XCTAssertEqual(data, valid)
+      accepted.fulfill()
+    })
+    validTask.resume()
+    wait(for: [accepted], timeout: 3)
+
+    let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try oversized.write(to: local)
+    defer { try? FileManager.default.removeItem(at: local) }
+    XCTAssertNil(PinnedArtworkSession.fileArtwork(local))
+  }
+
   func testRemoteCacheReusesAlbumsAndSeparatesCredentialsAndPins() {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [ArtworkURLProtocol.self]

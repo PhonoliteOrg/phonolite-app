@@ -7,6 +7,7 @@ import 'package:phonolite_app/ui/features/settings/widgets/account_sessions_sett
 import 'package:phonolite_app/ui/features/settings/widgets/listening_statistics_setting.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_divider.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_row.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/structures/sections/base_section.dart';
 
@@ -51,10 +52,10 @@ class UserSettingsSection extends BaseSection {
         key: const ValueKey('reset-user-password'),
         child: buildSettingsRow(
           context,
-          leading: const Icon(PhonoliteIcons.lockKeyhole),
+          leading: const PhonoliteIcon(PhonoliteIcons.lockKeyhole),
           title: 'Reset user password',
           subtitle: 'Change the password for your signed-in account.',
-          trailing: const Icon(PhonoliteIcons.chevronRight),
+          trailing: const PhonoliteIcon(PhonoliteIcons.chevronRight),
           onTap: onResetPassword,
         ),
       ),

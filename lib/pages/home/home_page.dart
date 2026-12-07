@@ -27,6 +27,7 @@ import 'package:phonolite_app/ui/navigation/desktop_mouse_navigation.dart';
 import 'package:phonolite_app/ui/navigation/live_pop_scope.dart';
 import 'package:phonolite_app/ui/navigation/retained_tab_view.dart';
 import 'package:phonolite_app/ui/navigation/tab_route_observer.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/playlist_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/stats_icon.dart';
@@ -41,6 +42,8 @@ class HomePage extends BasePage {
 }
 
 class _HomePageState extends BasePageState<HomePage> {
+  static const _settingsTabIndex = 4;
+
   late final AppLifecycleListener _lifecycle;
   int _selectedIndex = 0;
   AppController? _controller;
@@ -48,6 +51,7 @@ class _HomePageState extends BasePageState<HomePage> {
   StreamSubscription<bool>? _statsCollectionSubscription;
   StreamSubscription<AuthState>? _authSubscription;
   bool _openingSignIn = false;
+  Route<dynamic>? _settingsSignInSource;
   late final List<GlobalKey<NavigatorState>> _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
   final List<String?> _topRouteNames = List.filled(5, null);
   final ValueNotifier<int> _tabBackChanges = ValueNotifier(0);
@@ -61,17 +65,14 @@ class _HomePageState extends BasePageState<HomePage> {
   void initState() {
     super.initState();
 
-    _routeObservers = List.generate(
-      _navigatorKeys.length,
-      (index) => TabRouteObserver(onRouteChanged: (routeName) => _setTopRouteName(index, routeName)),
-    );
+    _routeObservers = List.generate(_navigatorKeys.length, _createTabRouteObserver);
 
     _pages = <Widget>[
       _buildTabNavigator(0, const LibraryPage()),
       _buildTabNavigator(1, const PlaylistsPage()),
       _buildTabNavigator(2, const LikedPage()),
       _buildTabNavigator(3, StatsPage(onArtistTap: _openStatsArtist, onTrackTap: _openStatsTrack)),
-      _buildTabNavigator(4, const SettingsPage()),
+      _buildTabNavigator(_settingsTabIndex, SettingsPage(onOpenSignIn: _prepareSettingsSignIn)),
     ];
 
     _lifecycle = AppLifecycleListener(onStateChange: _handleAppLifecycleState);
@@ -171,11 +172,34 @@ class _HomePageState extends BasePageState<HomePage> {
     }
 
     try {
-      setState(() => _selectedIndex = 4);
+      setState(() => _selectedIndex = _settingsTabIndex);
 
-      await _navigatorKeys[4].currentState!.push(LoginPage.route(controller));
+      await _navigatorKeys[_settingsTabIndex].currentState!.push(LoginPage.route(controller));
     } finally {
       _openingSignIn = false;
+    }
+  }
+
+  void _prepareSettingsSignIn() {
+    final source = _routeObservers[_settingsTabIndex].currentRoute;
+    if (_selectedIndex != _settingsTabIndex || source is! PageRoute<dynamic> || _settingsSignInSource != null) {
+      return;
+    }
+
+    setState(() => _settingsSignInSource = source);
+  }
+
+  void _finishSettingsSignIn(Route<dynamic> source) {
+    if (!mounted || !identical(source, _settingsSignInSource)) {
+      return;
+    }
+
+    setState(() => _settingsSignInSource = null);
+
+    final controller = _controller;
+    final navigator = source.navigator;
+    if (_selectedIndex == _settingsTabIndex && controller != null && navigator != null && source.isCurrent) {
+      unawaited(navigator.push(LoginPage.route(controller)));
     }
   }
 
@@ -213,6 +237,12 @@ class _HomePageState extends BasePageState<HomePage> {
     // Replaced and inactive navigator notifications must not reach the app root.
     return true;
   }
+
+  TabRouteObserver _createTabRouteObserver(int index) => TabRouteObserver(
+    onRouteChanged: (routeName) => _setTopRouteName(index, routeName),
+    // Hide the bar on the first sign-in frame and restore it after the route closes.
+    notifyOnEntry: const {LoginPage.routeName},
+  );
 
   void _setTopRouteName(int index, String? routeName) {
     if (_topRouteNames[index] == routeName) {
@@ -271,7 +301,7 @@ class _HomePageState extends BasePageState<HomePage> {
     setState(() {
       _navigatorKeys[tabIndex] = GlobalKey<NavigatorState>();
 
-      final routeObserver = TabRouteObserver(onRouteChanged: (name) => _setTopRouteName(tabIndex, name));
+      final routeObserver = _createTabRouteObserver(tabIndex);
 
       routeObserver.currentRouteName = routeName;
       _routeObservers[tabIndex] = routeObserver;
@@ -285,6 +315,7 @@ class _HomePageState extends BasePageState<HomePage> {
       );
 
       _selectedIndex = tabIndex;
+      _settingsSignInSource = null;
     });
 
     return true;
@@ -476,15 +507,18 @@ class _HomePageState extends BasePageState<HomePage> {
       return;
     }
 
-    setState(() => _selectedIndex = tabIndex);
+    setState(() {
+      _settingsSignInSource = null;
+      _selectedIndex = tabIndex;
+    });
   }
 
   List<NavigationDestination> _destinations({required bool statsEnabled}) => [
-    const NavigationDestination(icon: Icon(PhonoliteIcons.disc3), label: 'Library'),
+    const NavigationDestination(icon: PhonoliteIcon(PhonoliteIcons.disc3), label: 'Library'),
     const NavigationDestination(icon: PlaylistIcon(), label: 'Playlists'),
-    const NavigationDestination(icon: Icon(PhonoliteIcons.heart), label: 'Liked'),
+    const NavigationDestination(icon: PhonoliteIcon(PhonoliteIcons.heart), label: 'Liked'),
     if (statsEnabled) const NavigationDestination(icon: StatsIcon(), label: 'Stats'),
-    const NavigationDestination(icon: Icon(PhonoliteIcons.settings), label: 'Settings'),
+    const NavigationDestination(icon: PhonoliteIcon(PhonoliteIcons.settings), label: 'Settings'),
   ];
 
   Widget _homeShell(
@@ -492,29 +526,34 @@ class _HomePageState extends BasePageState<HomePage> {
     PlaybackState playback, {
     required bool statsEnabled,
     required List<int> visibleTabIndices,
-  }) => AdaptiveScaffold(
-    destinations: _destinations(statsEnabled: statsEnabled),
-    selectedIndex: visibleTabIndices.indexOf(_selectedIndex),
-    onDestinationSelected: (index) => _selectDestination(index, visibleTabIndices),
-    page: RetainedTabView(key: _tabViewKey, index: _selectedIndex, children: _pages),
-    hidePlaybackChrome:
-        _topRouteNames[_selectedIndex] == LoginPage.routeName ||
-        _topRouteNames[_selectedIndex] == ResetUserPasswordPage.routeName,
-    playbackState: playback,
-    onOpenAlbum: _openCurrentPlaybackDetails,
-    onPlayPause: () => controller.pause(playback.isPlaying),
-    onNext: controller.nextTrack,
-    onPrev: controller.prevTrack,
-    onStop: controller.stop,
-    onSeek: controller.seekTo,
-    onSeekPreview: controller.previewSeek,
-    onShuffleChanged: controller.updateShuffleMode,
-    onToggleRepeat: controller.toggleRepeatMode,
-    onStreamModeChanged: controller.updateStreamMode,
-    onVolumeChanged: controller.setVolume,
-    onToggleMute: controller.toggleMute,
-    onToggleLike: () => unawaited(PlaybackControlsController.toggleLike(controller, playback)),
-  );
+  }) {
+    final signInSource = _settingsSignInSource;
+    return AdaptiveScaffold(
+      destinations: _destinations(statsEnabled: statsEnabled),
+      selectedIndex: visibleTabIndices.indexOf(_selectedIndex),
+      onDestinationSelected: (index) => _selectDestination(index, visibleTabIndices),
+      page: RetainedTabView(key: _tabViewKey, index: _selectedIndex, children: _pages),
+      hidePlaybackChrome:
+          signInSource != null ||
+          _topRouteNames[_selectedIndex] == LoginPage.routeName ||
+          _topRouteNames[_selectedIndex] == ResetUserPasswordPage.routeName,
+      onPlaybackChromeHidden: signInSource == null ? null : () => _finishSettingsSignIn(signInSource),
+      playbackState: playback,
+      onOpenAlbum: _openCurrentPlaybackDetails,
+      onPlayPause: () => controller.pause(playback.isPlaying),
+      onNext: controller.nextTrack,
+      onPrev: controller.prevTrack,
+      onStop: controller.stop,
+      onSeek: controller.seekTo,
+      onSeekPreview: controller.previewSeek,
+      onShuffleChanged: controller.updateShuffleMode,
+      onToggleRepeat: controller.toggleRepeatMode,
+      onStreamModeChanged: controller.updateStreamMode,
+      onVolumeChanged: controller.setVolume,
+      onToggleMute: controller.toggleMute,
+      onToggleLike: () => unawaited(PlaybackControlsController.toggleLike(controller, playback)),
+    );
+  }
 
   @override
   Widget pageContent(BuildContext context, PageAssembler assemble) {
@@ -522,7 +561,7 @@ class _HomePageState extends BasePageState<HomePage> {
     final statsEnabled = controller.statsCollectionEnabled;
 
     // Keep the retained navigators stable while Stats is hidden from navigation.
-    final visibleTabIndices = [0, 1, 2, if (statsEnabled) 3, 4];
+    final visibleTabIndices = [0, 1, 2, if (statsEnabled) 3, _settingsTabIndex];
 
     return DesktopMouseNavigation(
       onBack: () => _routeObservers[_selectedIndex].goBack(),

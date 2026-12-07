@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:phonolite_app/ui/shared/design_system/controls/lucide_checkbox.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_list_row.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
@@ -64,7 +65,7 @@ class SelectableMediaRow extends StatelessWidget {
           : trailing ??
                 (selection.selectionMode
                     ? null
-                    : Icon(PhonoliteIcons.chevronRight, size: compact ? 22 : 24, color: Colors.white38)),
+                    : PhonoliteIcon(PhonoliteIcons.chevronRight, size: compact ? 22 : 24, color: Colors.white38)),
     );
   }
 }

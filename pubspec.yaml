@@ -64,6 +64,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/icons/lucide/
+    - assets/icons/phonolite/
     - assets/icons/tabler/
     - assets/images/phonolite-logo-nobackground.png
     - assets/images/phonolite-logo.png

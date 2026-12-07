@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/hover_row.dart';
@@ -100,7 +101,7 @@ class ObsidianOverflowActionButton extends StatelessWidget {
           constraints: BoxConstraints(minHeight: compact ? 56 : 48),
           child: ObsidianHoverRow(
             enabled: action.onTap != null,
-            borderColor: action.variant == TechButtonVariant.danger ? Colors.redAccent : ObsidianPalette.gold,
+            borderColor: action.variant == TechButtonVariant.danger ? ObsidianPalette.danger : ObsidianPalette.gold,
             onTap: action.onTap == null ? null : () => Navigator.of(context).pop(action),
             child: _actionContent(action, compact: compact, muted: true),
           ),
@@ -122,12 +123,13 @@ class ObsidianOverflowActionButton extends StatelessWidget {
     final Color baseColor;
 
     if (danger) {
-      baseColor = Colors.redAccent;
+      baseColor = ObsidianPalette.danger;
     } else {
       baseColor = muted ? ObsidianPalette.textMuted : ObsidianPalette.textPrimary;
     }
 
     final color = enabled ? baseColor : ObsidianPalette.textMuted.withValues(alpha: 0.55);
+    final activeColor = danger ? ObsidianPalette.danger : ObsidianPalette.gold;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -135,12 +137,12 @@ class ObsidianOverflowActionButton extends StatelessWidget {
         IconTheme.merge(
           data: IconThemeData(
             size: compact ? 22 : 18,
-            color: enabled && action.isActive ? ObsidianPalette.gold : color,
+            color: enabled && action.isActive ? activeColor : color,
             shadows: enabled && action.isActive
-                ? [Shadow(color: ObsidianPalette.gold.withValues(alpha: 0.35), blurRadius: 10)]
+                ? [Shadow(color: activeColor.withValues(alpha: 0.35), blurRadius: 10)]
                 : const [],
           ),
-          child: action.iconWidget ?? Icon(action.icon),
+          child: action.iconWidget ?? PhonoliteIcon(action.icon),
         ),
         const SizedBox(width: 10),
         Flexible(
@@ -175,7 +177,7 @@ class ObsidianOverflowActionButton extends StatelessWidget {
     if (modalTitle != null) {
       return IconButton(
         tooltip: tooltip,
-        icon: Icon(icon, color: ObsidianPalette.textMuted, size: size),
+        icon: PhonoliteIcon(icon, color: ObsidianPalette.textMuted, size: size),
         onPressed: withButtonHaptic(() => _showModal(context)),
       );
     }
@@ -199,7 +201,7 @@ class ObsidianOverflowActionButton extends StatelessWidget {
           for (var index = 0; index < actions.length; index++)
             _menuItem(index: index, action: actions[index], compact: compact),
         ],
-        icon: Icon(icon, color: ObsidianPalette.textMuted, size: size),
+        icon: PhonoliteIcon(icon, color: ObsidianPalette.textMuted, size: size),
       ),
     );
   }

@@ -196,7 +196,89 @@ void main() {
         await controller.authUpdates.close();
       }
     });
+
+    testWidgets('Change server fades the player out before opening and in after closing at $width', (tester) async {
+      final controller = (await tester.runAsync(
+        () async => _Controller(connected: true, tracks: [], playing: _track),
+      ))!;
+      try {
+        await _pumpHome(tester, controller, width: width);
+        await _tapDestination(tester, 'Settings');
+        if (width == 390) {
+          await tester.tap(find.byTooltip('Server actions'));
+          await tester.pumpAndSettle();
+        }
+        final bar = find.byType(player);
+        final login = find.byType(LoginPage);
+        final barOpacity = find.ancestor(of: bar, matching: find.byType(Opacity)).last;
+        final shownTop = tester.getTopLeft(bar).dy;
+
+        await tester.tap(find.text(width == 390 ? 'Change server' : 'CHANGE SERVER'));
+        await tester.pump();
+        expect(login, findsNothing);
+        expect(bar, findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(login, findsNothing);
+        expect(tester.widget<Opacity>(barOpacity).opacity, allOf(greaterThan(0), lessThan(1)));
+        expect(tester.getTopLeft(bar).dy, greaterThan(shownTop));
+
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(bar, findsNothing);
+        expect(login, findsNothing);
+
+        await tester.pump();
+        expect(login, findsOneWidget);
+        final route = ModalRoute.of(tester.element(login))!;
+        expect(route.animation!.isCompleted, isFalse);
+        expect(bar, findsNothing);
+
+        await tester.pumpAndSettle();
+        expect(bar, findsNothing);
+
+        Navigator.of(tester.element(login)).pop();
+        await tester.pump();
+        expect(route.animation!.isDismissed, isFalse);
+        expect(bar, findsNothing);
+
+        await tester.pump(route.reverseTransitionDuration + const Duration(milliseconds: 1));
+        expect(route.animation!.isDismissed, isTrue);
+        expect(bar, findsNothing);
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(login, findsNothing);
+        expect(tester.widget<Opacity>(barOpacity).opacity, allOf(greaterThan(0), lessThan(1)));
+        expect(tester.getTopLeft(bar).dy, greaterThan(shownTop));
+
+        await tester.pumpAndSettle();
+        expect(tester.widget<Opacity>(barOpacity).opacity, 1);
+        expect(tester.getTopLeft(bar).dy, shownTop);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await _dispose(tester, controller);
+      }
+    });
   }
+
+  testWidgets('Change server skips the playback animation with reduced motion', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final controller = (await tester.runAsync(() async => _Controller(connected: true, tracks: [], playing: _track)))!;
+    try {
+      await _pumpHome(tester, controller, width: 1280);
+      await _tapDestination(tester, 'Settings');
+      expect(find.byType(NowPlayingBar), findsOneWidget);
+
+      await tester.tap(find.text('CHANGE SERVER'));
+      await tester.pump();
+      expect(find.byType(NowPlayingBar), findsNothing);
+
+      await tester.pump();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await _dispose(tester, controller);
+    }
+  });
 
   testWidgets('system back bubbles at the active tab root and requests app exit', (tester) async {
     await _withHomeNavigation(tester, (root, tab) async {

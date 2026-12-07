@@ -27,7 +27,7 @@ final class CarPlayArtworkLoader {
 
   private func loadFileImage(url: URL, completion: @escaping (UIImage?) -> Void) {
     DispatchQueue.global(qos: .utility).async {
-      let image = (try? Data(contentsOf: url)).flatMap { UIImage(data: $0) }
+      let image = PinnedArtworkSession.fileArtwork(url).flatMap(NativeArtworkDecoder.decode)
 
       DispatchQueue.main.async {
         completion(image)
@@ -49,21 +49,19 @@ final class CarPlayArtworkLoader {
 
     let request = PinnedArtworkSession.request(url: url, token: token)
 
-    session.dataTask(with: request) { data, response, error in
+    guard let task = PinnedArtworkSession.artworkTask(in: session, request: request, completion: { data in
       session.finishTasksAndInvalidate()
 
-      let image: UIImage?
-
-      if error == nil, let response = response as? HTTPURLResponse,
-         (200..<300).contains(response.statusCode), let data {
-        image = UIImage(data: data)
-      } else {
-        image = nil
-      }
+      let image = data.flatMap(NativeArtworkDecoder.decode)
 
       DispatchQueue.main.async {
         completion(image)
       }
-    }.resume()
+    }) else {
+      session.invalidateAndCancel()
+      completion(nil)
+      return
+    }
+    task.resume()
   }
 }

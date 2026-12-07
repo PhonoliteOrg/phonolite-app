@@ -11,12 +11,11 @@ import 'package:phonolite_app/data/models/library/artist_releases.dart';
 import 'package:phonolite_app/pages/library/album_detail_screen.dart';
 import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/features/downloads/widgets/download_selection_toolbar.dart';
+import 'package:phonolite_app/ui/features/downloads/widgets/download_summary_button.dart';
 import 'package:phonolite_app/ui/features/downloads/widgets/remove_download_modal.dart';
 import 'package:phonolite_app/ui/features/library/widgets/artist_contribution_sliver.dart';
 import 'package:phonolite_app/ui/features/library/widgets/artist_release_heading.dart';
-import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/empty_state.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/loading_widgets.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
@@ -150,11 +149,11 @@ class ArtistDetailScreenState extends BasePageState<ArtistDetailScreen> {
                   ),
                 ]
               : [
-                  TechButton(
+                  DownloadSummaryButton(
                     label: downloadSummary.label,
-                    icon: downloadSummary.isComplete ? PhonoliteIcons.circleCheck : PhonoliteIcons.download,
+                    status: downloadSummary.status,
+                    progress: downloadSummary.total > 0 ? downloadSummary.downloaded / downloadSummary.total : 0,
                     iconOnly: compactHeaderActions,
-                    tooltip: downloadSummary.label,
                     onTap: !isLoading && downloadSummary.canStart
                         ? () => _confirmDownloadArtist(controller, headlineAlbums, downloadSummary)
                         : null,

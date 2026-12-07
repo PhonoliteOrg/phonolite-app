@@ -5,6 +5,7 @@ import 'package:phonolite_app/data/models/auth/auth_state.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/server_connection_setting.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_divider.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_row.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/server_icon.dart';
 import 'package:phonolite_app/ui/structures/sections/base_section.dart';
@@ -38,10 +39,10 @@ class GeneralSettingsSection extends BaseSection {
     const SettingsDivider(),
     buildSettingsRow(
       context,
-      leading: const Icon(PhonoliteIcons.shuffle),
+      leading: const PhonoliteIcon(PhonoliteIcons.shuffle),
       title: 'Custom Shuffle',
       subtitle: 'Custom shuffle plays music from your chosen artists and genres.',
-      trailing: const Icon(PhonoliteIcons.chevronRight),
+      trailing: const PhonoliteIcon(PhonoliteIcons.chevronRight),
       onTap: onCustomShuffle,
     ),
   ];

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
@@ -25,7 +26,7 @@ class ModalActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final touchLayout = ObsidianModalScope.usesTouchTargets(context);
-    final accent = variant == TechButtonVariant.danger ? Colors.redAccent : ObsidianPalette.gold;
+    final accent = variant == TechButtonVariant.danger ? ObsidianPalette.danger : ObsidianPalette.gold;
     final textStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
       fontFamily: 'Rajdhani',
       fontSize: touchLayout ? 16 : null,
@@ -64,7 +65,7 @@ class ModalActionButton extends StatelessWidget {
         : TextButton.icon(
             onPressed: withButtonHaptic(onPressed),
             style: style,
-            icon: Icon(iconData, size: touchLayout ? 20 : 16),
+            icon: PhonoliteIcon(iconData, size: touchLayout ? 20 : 16),
             label: Text(label.toUpperCase()),
           );
   }

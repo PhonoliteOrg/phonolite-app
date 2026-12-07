@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/obsidian_tap_target.dart';
@@ -39,7 +40,7 @@ class SettingsIconAction extends StatelessWidget {
         semanticLabel: tooltip,
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: Icon(icon, size: 22, color: color),
+          child: PhonoliteIcon(icon, size: 22, color: color),
         ),
       ),
     );

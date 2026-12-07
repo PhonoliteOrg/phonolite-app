@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:phonolite_app/data/models/listening_stats/listening_report.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/reload_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/obsidian_tap_target.dart';
@@ -212,7 +213,7 @@ class _SelectorIconButton extends StatelessWidget {
       child: ObsidianTapTarget(
         onTap: onTap,
         semanticLabel: label,
-        child: Icon(icon, color: ObsidianPalette.gold, size: size),
+        child: PhonoliteIcon(icon, color: ObsidianPalette.gold, size: size),
       ),
     );
   }

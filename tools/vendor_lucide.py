@@ -197,6 +197,10 @@ def main():
     for name in names:
         direction = ", matchTextDirection: true" if name in ("chevron-left", "chevron-right") else ""
         dart.append(f"  static const {dart_name(name)} = IconData(0x{codepoints[name]:x}, fontFamily: fontFamily{direction});")
+    dart += ["", "  static const svgNames = <int, String>{"]
+    for name in names:
+        dart.append(f"    0x{codepoints[name]:x}: '{name}',")
+    dart += ["  };"]
     dart += [
         "", "  static void registerLicense() {",
         "    LicenseRegistry.addLicense(() async* {",
@@ -205,7 +209,7 @@ def main():
         "        await rootBundle.loadString('assets/icons/lucide/LICENSE'),",
         "      );", "    });", "  }", "}", "",
     ]
-    (ROOT / "lib/widgets/ui/phonolite_icons.dart").write_text("\n".join(dart), encoding="utf-8")
+    (ROOT / "lib/ui/shared/design_system/icons/phonolite_icons.dart").write_text("\n".join(dart), encoding="utf-8")
     manifest = {
         "package": "lucide-static", "version": VERSION, "source": URL,
         "integrity": "sha512-" + INTEGRITY,
@@ -234,7 +238,7 @@ def main():
         "manifest.json records the full replacement mapping and package integrity.\n"
         "Regenerate: python tools/vendor_lucide.py --download\n"
         "Then: node tools/render_lucide_native.cjs <path-to-sharp-module>\n"
-        "Finally: dart format lib/widgets/ui/phonolite_icons.dart\n"
+        "Finally: dart format lib/ui/shared/design_system/icons/phonolite_icons.dart\n"
         "Original Phonolite branding and launcher assets are retained.\n", encoding="utf-8")
 
     drawable = ROOT / "android/app/src/main/res/drawable"

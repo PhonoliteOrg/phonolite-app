@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/pointer_interaction.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
@@ -63,7 +64,7 @@ class _TechButtonState extends State<TechButton> with PointerInteraction<TechBut
       );
     }
 
-    return Icon(widget.icon, size: size, color: color, shadows: shadows);
+    return PhonoliteIcon(widget.icon, size: size, color: color, shadows: shadows);
   }
 
   @override
@@ -71,7 +72,7 @@ class _TechButtonState extends State<TechButton> with PointerInteraction<TechBut
     final touchLayout = ObsidianModalScope.usesTouchTargets(context);
     final enabled = widget.onTap != null;
     final isDanger = widget.variant == TechButtonVariant.danger;
-    final accent = isDanger ? Colors.redAccent : ObsidianPalette.gold;
+    final accent = isDanger ? ObsidianPalette.danger : ObsidianPalette.gold;
     final double textSize;
 
     if (touchLayout) {
@@ -90,8 +91,9 @@ class _TechButtonState extends State<TechButton> with PointerInteraction<TechBut
     final semanticLabel = widget.tooltip ?? widget.label;
 
     final highlighted = enabled && (hovered || pressed);
-    final idleColor = enabled ? ObsidianPalette.textMuted : ObsidianPalette.textMuted.withValues(alpha: 0.6);
-    final foreground = highlighted ? accent : idleColor;
+    final foreground = enabled
+        ? (highlighted || isDanger ? accent : ObsidianPalette.textMuted)
+        : ObsidianPalette.textMuted.withValues(alpha: 0.6);
     final double glowOpacity;
 
     if (!enabled) {

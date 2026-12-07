@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/pointer_interaction.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
@@ -78,14 +78,19 @@ class _WindowsWindowFrameState extends State<WindowsWindowFrame> with WindowList
                 child: Row(
                   children: [
                     const Expanded(child: DragToMoveArea(child: SizedBox.expand())),
-                    _CaptionButton(label: 'Minimize', icon: Icons.remove, onPressed: windowManager.minimize),
+                    _CaptionButton(label: 'Minimize', icon: 'window-minimize.svg', onPressed: windowManager.minimize),
                     _CaptionButton(
                       label: maximized ? 'Restore' : 'Maximize',
-                      icon: maximized ? PhonoliteIcons.copy : PhonoliteIcons.square,
+                      icon: maximized ? 'window-restore.svg' : 'window-maximize.svg',
                       onPressed: maximized ? windowManager.unmaximize : () => windowManager.maximize(),
                     ),
                     // close() posts SC_CLOSE so the desktop lifecycle can apply the tray preference.
-                    _CaptionButton(label: 'Close', icon: PhonoliteIcons.x, close: true, onPressed: windowManager.close),
+                    _CaptionButton(
+                      label: 'Close',
+                      icon: 'window-close.svg',
+                      close: true,
+                      onPressed: windowManager.close,
+                    ),
                   ],
                 ),
               ),
@@ -99,7 +104,7 @@ class _WindowsWindowFrameState extends State<WindowsWindowFrame> with WindowList
 
 class _CaptionButton extends StatefulWidget {
   final String label;
-  final IconData icon;
+  final String icon;
   final VoidCallback onPressed;
   final bool close;
 
@@ -125,7 +130,10 @@ class _CaptionButtonState extends State<_CaptionButton> with PointerInteraction<
         height: kWindowCaptionHeight,
         color: hovered || pressed ? highlight : Colors.transparent,
         alignment: Alignment.center,
-        child: Icon(widget.icon, size: 14, color: ObsidianPalette.textPrimary),
+        child: IconTheme.merge(
+          data: const IconThemeData(size: 14, color: ObsidianPalette.textPrimary),
+          child: SvgAssetIcon(assetName: 'assets/icons/phonolite/${widget.icon}'),
+        ),
       ),
     );
   }

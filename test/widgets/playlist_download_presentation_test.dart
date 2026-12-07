@@ -10,6 +10,7 @@ import 'package:phonolite_app/data/models/downloads/download_status.dart';
 import 'package:phonolite_app/data/models/library/source_track_ref.dart';
 import 'package:phonolite_app/data/models/library/track.dart';
 import 'package:phonolite_app/ui/features/playlists/widgets/add_to_playlist_modal.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/reload_icon.dart';
 import 'package:phonolite_app/ui/shared/music/tracks/track_row_tile.dart';
 
@@ -193,6 +194,10 @@ void main() {
       expect(find.text('Artist / Album'), findsOneWidget);
       expect(track.title, 'Song');
       expect(find.text(status == OfflineDownloadStatus.failed ? ' · Download failed' : ' · Paused'), findsOneWidget);
+      expect(
+        find.byIcon(status == OfflineDownloadStatus.failed ? PhonoliteIcons.circleAlert : PhonoliteIcons.circlePause),
+        findsOneWidget,
+      );
       final action = status == OfflineDownloadStatus.failed ? 'Retry download' : 'Continue download';
       await tester.tap(find.byTooltip(action));
       await tester.pump();
@@ -202,6 +207,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('completed tracks keep the check beside their separate remove action', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var removes = 0;
+    await tester.pumpWidget(
+      wrapInTestApp(
+        TrackRowTile(
+          track: _track(),
+          index: 1,
+          downloadStatus: OfflineDownloadStatus.downloaded,
+          onRemoveDownload: () => removes++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final action = find.byTooltip('Remove download');
+    expect(find.byIcon(PhonoliteIcons.circleCheck), findsOneWidget);
+    expect(find.descendant(of: action, matching: find.byIcon(PhonoliteIcons.trash2)), findsOneWidget);
+    await tester.tap(action);
+    expect(removes, 1);
+  });
 }
 
 Playlist _playlist(String name) => Playlist(id: 'same-id', name: name, trackIds: []);

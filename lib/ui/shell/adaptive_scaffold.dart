@@ -11,6 +11,7 @@ import 'package:phonolite_app/ui/shell/playback_content_inset.dart';
 
 class AdaptiveScaffold extends StatelessWidget {
   static const double _nowPlayingPadding = 22;
+  static const _playbackChromeDuration = Duration(milliseconds: 140);
 
   final List<NavigationDestination> destinations;
   final int selectedIndex;
@@ -31,6 +32,7 @@ class AdaptiveScaffold extends StatelessWidget {
   final VoidCallback onToggleMute;
   final VoidCallback onToggleLike;
   final bool hidePlaybackChrome;
+  final VoidCallback? onPlaybackChromeHidden;
 
   const AdaptiveScaffold({
     super.key,
@@ -53,6 +55,7 @@ class AdaptiveScaffold extends StatelessWidget {
     required this.onToggleMute,
     required this.onToggleLike,
     this.hidePlaybackChrome = false,
+    this.onPlaybackChromeHidden,
   });
 
   @override
@@ -85,107 +88,118 @@ class AdaptiveScaffold extends StatelessWidget {
       compact: compactPlayer,
       touchTargets: touchPlayer,
     );
-    final showWideBar = isWide && !hidePlaybackChrome;
-    final showMiniBar = !isWide && !hidePlaybackChrome;
-    final miniBarHeight = showMiniBar ? NowPlayingMiniBar.heightOf(context) + s(12) : 0.0;
-    final playbackInset = showWideBar
+    final playbackInset = isWide
         ? desktopLayout?.height ?? nowPlayingHeight + s(_nowPlayingPadding)
-        : miniBarHeight;
-
+        : NowPlayingMiniBar.heightOf(context) + s(12);
     final navPad = AppBottomNavigation.height + padding.bottom;
-    final double navigationInset;
+    final navigationInset = edgeToEdge ? (isWide ? padding.bottom : navPad) : 0.0;
 
-    if (edgeToEdge) {
-      navigationInset = isWide ? padding.bottom : navPad;
-    } else {
-      navigationInset = 0;
-    }
+    final player = isWide
+        ? NowPlayingBar(
+            state: playbackState,
+            onOpenAlbum: onOpenAlbum,
+            onPlayPause: onPlayPause,
+            onNext: onNext,
+            onPrev: onPrev,
+            onStop: onStop,
+            onSeek: onSeek,
+            onSeekPreview: onSeekPreview,
+            onShuffleChanged: onShuffleChanged,
+            onToggleRepeat: onToggleRepeat,
+            onStreamModeChanged: onStreamModeChanged,
+            onVolumeChanged: onVolumeChanged,
+            onToggleMute: onToggleMute,
+            onToggleLike: onToggleLike,
+            compact: compactPlayer,
+            touchTargets: touchPlayer,
+            desktopLayout: desktopLayout,
+          )
+        : NowPlayingMiniBar(
+            state: playbackState,
+            onOpenAlbum: onOpenAlbum,
+            onPlayPause: onPlayPause,
+            onNext: onNext,
+            onExpand: () => showNowPlayingExpandedSheet(context, onOpenAlbum: onOpenAlbum),
+          );
 
-    final bottomInset = playbackInset + navigationInset;
-    // Mobile content scrolls behind the status bar; iOS also extends behind
-    // the bottom navigation. Scroll insets keep the initial content clear.
-    final pageContent = MediaQuery.removePadding(
-      context: context,
-      removeTop: topEdgeToEdge,
-      removeBottom: true,
-      child: SafeArea(
-        bottom: false,
-        child: PlaybackContentInset(top: topEdgeToEdge ? padding.top : 0, bottom: bottomInset, child: page),
-      ),
-    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: hidePlaybackChrome ? 0 : 1),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : _playbackChromeDuration,
+      curve: Curves.easeInOutCubic,
+      child: player,
+      builder: (context, visibility, child) {
+        final onHidden = onPlaybackChromeHidden;
+        if (visibility == 0 && hidePlaybackChrome && onHidden != null) {
+          // The caller can navigate once the frame with the fully hidden player has painted.
+          WidgetsBinding.instance.addPostFrameCallback((_) => onHidden());
+        }
 
-    final nowPlaying = NowPlayingBar(
-      state: playbackState,
-      onOpenAlbum: onOpenAlbum,
-      onPlayPause: onPlayPause,
-      onNext: onNext,
-      onPrev: onPrev,
-      onStop: onStop,
-      onSeek: onSeek,
-      onSeekPreview: onSeekPreview,
-      onShuffleChanged: onShuffleChanged,
-      onToggleRepeat: onToggleRepeat,
-      onStreamModeChanged: onStreamModeChanged,
-      onVolumeChanged: onVolumeChanged,
-      onToggleMute: onToggleMute,
-      onToggleLike: onToggleLike,
-      compact: compactPlayer,
-      touchTargets: touchPlayer,
-      desktopLayout: desktopLayout,
-    );
-
-    if (isWide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            AppSideNavigation(
-              destinations: destinations,
-              selectedIndex: selectedIndex,
-              onDestinationSelected: onDestinationSelected,
-            ),
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(child: pageContent),
-                  if (showWideBar)
-                    Positioned(left: 0, right: 0, bottom: edgeToEdge ? padding.bottom : 0, child: nowPlaying),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(bottom: edgeToEdge ? 0 : navPad, child: pageContent),
-          if (showMiniBar)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: navPad,
-              child: NowPlayingMiniBar(
-                state: playbackState,
-                onOpenAlbum: onOpenAlbum,
-                onPlayPause: onPlayPause,
-                onNext: onNext,
-                onExpand: () => showNowPlayingExpandedSheet(context, onOpenAlbum: onOpenAlbum),
-              ),
-            ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AppBottomNavigation(
-              destinations: destinations,
-              selectedIndex: selectedIndex,
-              onDestinationSelected: onDestinationSelected,
+        // Mobile content can scroll behind system UI. Update the playback clearance with the bar.
+        final pageContent = MediaQuery.removePadding(
+          context: context,
+          removeTop: topEdgeToEdge,
+          removeBottom: true,
+          child: SafeArea(
+            bottom: false,
+            child: PlaybackContentInset(
+              top: topEdgeToEdge ? padding.top : 0,
+              bottom: navigationInset + playbackInset * visibility,
+              child: page,
             ),
           ),
-        ],
-      ),
+        );
+
+        final content = Stack(
+          children: [
+            Positioned.fill(bottom: isWide || edgeToEdge ? 0 : navPad, child: pageContent),
+            if (visibility > 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: isWide ? navigationInset : navPad,
+                child: IgnorePointer(
+                  ignoring: hidePlaybackChrome,
+                  child: ExcludeFocus(
+                    excluding: hidePlaybackChrome,
+                    child: ExcludeSemantics(
+                      excluding: hidePlaybackChrome,
+                      child: Opacity(
+                        opacity: visibility,
+                        child: Transform.translate(offset: Offset(0, s(12) * (1 - visibility)), child: child),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (!isWide)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AppBottomNavigation(
+                  destinations: destinations,
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: onDestinationSelected,
+                ),
+              ),
+          ],
+        );
+
+        return Scaffold(
+          body: isWide
+              ? Row(
+                  children: [
+                    AppSideNavigation(
+                      destinations: destinations,
+                      selectedIndex: selectedIndex,
+                      onDestinationSelected: onDestinationSelected,
+                    ),
+                    Expanded(child: content),
+                  ],
+                )
+              : content,
+        );
+      },
     );
   }
 }

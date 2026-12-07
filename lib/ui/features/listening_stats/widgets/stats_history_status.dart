@@ -137,14 +137,13 @@ class StatsHistoryStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final iconSize = PageToolbarActionLayout.of(context).iconSize;
-    final statusIcon = _statusIcon;
 
     return Tooltip(
       message: 'Listening history status',
       excludeFromSemantics: true,
       child: ObsidianHudIconButton(
-        semanticLabel: 'Listening history status',
-        icon: statusIcon,
+        semanticLabel: 'Listening history status. ${_statusText()}',
+        icon: _statusIcon,
         size: iconSize,
         onPressed: () => _showStatus(context),
       ),

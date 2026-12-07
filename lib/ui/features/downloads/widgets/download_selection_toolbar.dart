@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
@@ -63,6 +64,7 @@ class DownloadSelectionToolbar extends StatelessWidget {
         child: ObsidianHudIconButton(
           semanticLabel: 'Remove selected',
           icon: PhonoliteIcons.trash2,
+          variant: TechButtonVariant.danger,
           size: isCompact ? 22 : 26,
           onPressed: selectedCount > 0 ? onRemove : null,
         ),

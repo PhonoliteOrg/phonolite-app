@@ -5,6 +5,7 @@ import 'package:phonolite_app/data/models/library/artist.dart';
 import 'package:phonolite_app/data/models/library/offline_library_snapshot.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_choice_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_toggle_option.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/server_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/empty_state.dart';
@@ -101,7 +102,7 @@ class _CustomShuffleFilterEditorState extends State<CustomShuffleFilterEditor> {
             ),
             ObsidianToggleOption(
               label: 'Local',
-              icon: const Icon(PhonoliteIcons.download),
+              icon: const PhonoliteIcon(PhonoliteIcons.download),
               isActive: !showingServer,
               onPressed: () => _feature.setTarget(CustomShuffleTarget.local),
             ),
@@ -123,13 +124,13 @@ class _CustomShuffleFilterEditorState extends State<CustomShuffleFilterEditor> {
           children: [
             ObsidianToggleOption(
               label: 'Artists',
-              icon: const Icon(PhonoliteIcons.usersRound),
+              icon: const PhonoliteIcon(PhonoliteIcons.usersRound),
               isActive: showingArtists,
               onPressed: () => setState(() => _view = _CustomShuffleView.artists),
             ),
             ObsidianToggleOption(
               label: 'Genres',
-              icon: const Icon(PhonoliteIcons.tag),
+              icon: const PhonoliteIcon(PhonoliteIcons.tag),
               isActive: !showingArtists,
               onPressed: _showGenres,
             ),

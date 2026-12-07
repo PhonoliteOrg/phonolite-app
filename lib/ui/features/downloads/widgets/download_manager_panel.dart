@@ -20,6 +20,8 @@ import 'package:phonolite_app/ui/features/downloads/presentation/download_manage
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_overflow_action_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/list_clear_icon.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/reload_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
@@ -29,9 +31,9 @@ import 'package:phonolite_app/ui/shared/design_system/modals/confirmation_modal.
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_adaptive_modal.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_surface.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
-import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
 import 'package:phonolite_app/ui/shared/music/albums/album_row_tile.dart';
 import 'package:phonolite_app/ui/shared/music/artists/artist_row_tile.dart';
+import 'package:phonolite_app/ui/shared/music/download_status_icon.dart';
 import 'package:phonolite_app/ui/shared/music/tracks/track_row_tile.dart';
 
 Future<void> showDownloadManagerPanel(BuildContext context) async {
@@ -109,15 +111,17 @@ class DownloadManagerPanel extends StatelessWidget {
   Widget _toolbar(BuildContext context, DownloadManagerViewState state) {
     final buttonSize = ObsidianModalScope.usesTouchTargets(context) ? 44.0 : 28.0;
 
-    Widget toolbarButton({required String label, required IconData icon, required VoidCallback? onTap}) => TechButton(
-      label: label,
-      tooltip: label,
-      icon: icon,
-      iconOnly: true,
-      iconOnlySize: buttonSize,
-      density: TechButtonDensity.compact,
-      onTap: onTap,
-    );
+    Widget toolbarButton({required String label, IconData? icon, Widget? iconWidget, required VoidCallback? onTap}) =>
+        TechButton(
+          label: label,
+          tooltip: label,
+          icon: icon,
+          iconWidget: iconWidget,
+          iconOnly: true,
+          iconOnlySize: buttonSize,
+          density: TechButtonDensity.compact,
+          onTap: onTap,
+        );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -138,7 +142,7 @@ class DownloadManagerPanel extends StatelessWidget {
         ),
         toolbarButton(
           label: 'Clear all jobs and cache',
-          icon: PhonoliteIcons.listX,
+          iconWidget: const ListClearIcon(),
           onTap: controller == null || state.isEmpty ? null : () => unawaited(_confirmClearAll(context, controller!)),
         ),
       ],
@@ -489,7 +493,7 @@ class _DownloadTrackRow extends StatelessWidget {
       albumArtOverlay: ColoredBox(
         color: Colors.black.withValues(alpha: 0.6),
         child: Center(
-          child: _DownloadStatusGlyph(status: status, progress: progress),
+          child: DownloadStatusIcon(status: status, progress: progress, size: 22),
         ),
       ),
       trailing: trailing ?? const SizedBox.shrink(),
@@ -497,66 +501,6 @@ class _DownloadTrackRow extends StatelessWidget {
 
     return Padding(padding: const EdgeInsets.only(bottom: 8), child: row);
   }
-}
-
-class _DownloadStatusGlyph extends StatelessWidget {
-  final OfflineDownloadStatus status;
-  final double? progress;
-
-  const _DownloadStatusGlyph({required this.status, this.progress});
-
-  Widget _buildGlyph(BuildContext context) {
-    final icon = switch (status) {
-      OfflineDownloadStatus.queued => PhonoliteIcons.clock,
-      OfflineDownloadStatus.preparing => null,
-      OfflineDownloadStatus.downloading => PhonoliteIcons.download,
-      OfflineDownloadStatus.paused => PhonoliteIcons.circlePause,
-      OfflineDownloadStatus.validating => PhonoliteIcons.download,
-      OfflineDownloadStatus.removing => PhonoliteIcons.trash2,
-      OfflineDownloadStatus.failed || OfflineDownloadStatus.corrupt => PhonoliteIcons.circleAlert,
-      OfflineDownloadStatus.canceled => PhonoliteIcons.circleX,
-      OfflineDownloadStatus.downloaded => PhonoliteIcons.circleCheck,
-    };
-
-    if (status == OfflineDownloadStatus.downloading) {
-      return SizedBox.square(
-        dimension: 24,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 22,
-            child: CircularProgressIndicator(
-              value: progress,
-              strokeWidth: 2,
-              color: ObsidianPalette.gold,
-              backgroundColor: Colors.white.withValues(alpha: 0.3),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final color = switch (status) {
-      OfflineDownloadStatus.queued || OfflineDownloadStatus.preparing => ObsidianPalette.textMuted,
-      OfflineDownloadStatus.failed ||
-      OfflineDownloadStatus.corrupt ||
-      OfflineDownloadStatus.canceled => Theme.of(context).colorScheme.error,
-      OfflineDownloadStatus.downloaded => ObsidianPalette.gold,
-      OfflineDownloadStatus.downloading ||
-      OfflineDownloadStatus.paused ||
-      OfflineDownloadStatus.validating ||
-      OfflineDownloadStatus.removing => ObsidianPalette.textPrimary,
-    };
-
-    return status == OfflineDownloadStatus.preparing
-        ? IconTheme.merge(
-            data: IconThemeData(size: 22, color: color),
-            child: const ReloadIcon(),
-          )
-        : Icon(icon, size: 22, color: color);
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(label: '${status.name} download', child: _buildGlyph(context));
 }
 
 class _DownloadRetryAction extends StatelessWidget {
@@ -633,7 +577,7 @@ class _ActionButton extends StatelessWidget {
           visualDensity: VisualDensity.standard,
           iconSize: 20,
           onPressed: withButtonHaptic(onPressed),
-          icon: iconWidget ?? Icon(icon),
+          icon: iconWidget ?? PhonoliteIcon(icon),
         ),
       ),
     );

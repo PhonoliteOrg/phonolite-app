@@ -325,11 +325,12 @@ class _SessionCoordinator {
     // The listener reports its own cancellation failures.
     unawaited(_host._stopMetadataEventListener());
     _host._accountServices.stopPlaybackPresence();
-    _beginBestEffortServerLogout();
+    final serverLogout = _requestServerLogout();
     _pauseDownloadsForDisconnectedServer(serverBaseUrl);
 
-    _host.connection.forgetTrust(serverBaseUrl);
-    final disconnectedRevision = _host.connection.sessionRevision;
+    // The revocation request captures its bearer token now. Clear the local
+    // token immediately, but keep the pin until its bounded request finishes.
+    _host.connection.setToken(null);
     _host._serverHealthFailureCount = 0;
     _host._serverReconnectAttempt = 0;
     _setSessionStatus(SessionStatus.offline, error: null);
@@ -340,6 +341,10 @@ class _SessionCoordinator {
     } else {
       _clearPlaybackForServerDisconnect();
     }
+
+    await serverLogout;
+    _host.connection.forgetTrust(serverBaseUrl);
+    final disconnectedRevision = _host.connection.sessionRevision;
 
     try {
       await Future.wait<void>([
@@ -504,20 +509,25 @@ class _SessionCoordinator {
     await clearSavedCredentials;
   }
 
-  void _beginBestEffortServerLogout() {
+  Future<void> _requestServerLogout() {
     if (!_host.connection.hasCredential) {
-      return;
+      return Future<void>.value();
     }
 
     Future<void> requestServerLogout() async {
       try {
-        await _host.connection.logout(timeout: AppController._serverLogoutBestEffortTimeout);
+        // The production transport aborts its request at this deadline. The
+        // outer bound also lets disconnect finish if an injected connection
+        // does not honor the timeout.
+        await _host.connection
+            .logout(timeout: AppController._serverLogoutBestEffortTimeout)
+            .timeout(AppController._serverLogoutBestEffortTimeout + const Duration(milliseconds: 250));
       } on Object catch (err) {
         AppLogger.debug('Server logout skipped after local disconnect: $err');
       }
     }
 
-    unawaited(requestServerLogout());
+    return requestServerLogout();
   }
 
   void _pauseDownloadsForDisconnectedServer(String serverBaseUrl) {

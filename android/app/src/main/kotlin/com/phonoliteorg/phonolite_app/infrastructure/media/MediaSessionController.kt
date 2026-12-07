@@ -21,6 +21,7 @@ class MediaSessionController(
   private val likeAction: (Boolean) -> PlaybackStateCompat.CustomAction
 ) {
   private val session = MediaSessionCompat(context, MediaServiceActions.SESSION_TAG)
+  private val trustedMediaCallers = TrustedMediaCallers(context)
 
   val token: MediaSessionCompat.Token
     get() = session.sessionToken
@@ -102,7 +103,10 @@ class MediaSessionController(
     }
 
     override fun onCustomAction(action: String?, extras: Bundle?) {
-      if (action == MediaServiceActions.TOGGLE_LIKE) {
+      // The session can also be discovered outside the browse service. AndroidX reports an unknown UID on older
+      // platforms; fail closed there because the caller cannot be authenticated at this mutation boundary.
+      val caller = session.currentControllerInfo
+      if (action == MediaServiceActions.TOGGLE_LIKE && trustedMediaCallers.allows(caller)) {
         sendRemoteCommand(NativeRemoteCommand.ToggleLike)
       }
     }

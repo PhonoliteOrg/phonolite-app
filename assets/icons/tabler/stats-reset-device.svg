@@ -1,18 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+     viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-linecap="round" stroke-linejoin="round">
   <defs>
-    <clipPath id="stats-device-chart">
-      <path clip-rule="evenodd" fill-rule="evenodd" d="M0 0h24v24H0Z M24.4 19a5.4 5.4 0 1 0-10.8 0 5.4 5.4 0 1 0 10.8 0Z" />
+    <clipPath id="stats-device-badge-cutout">
+      <path fill-rule="evenodd" clip-rule="evenodd"
+            d="M0 0H24V24H0Z
+               M13.25,9.4L20.75,9.4 21.31,9.46 21.7,9.53 22.25,9.7 22.73,9.97 23.05,10.18 23.47,10.53
+               23.82,10.95 24.03,11.27 24.3,11.75 24.47,12.3 24.54,12.69 24.6,13.25 24.6,17.75
+               24.54,18.31 24.47,18.7 24.3,19.25 24.03,19.73 23.82,20.05 23.47,20.47 23.05,20.82
+               22.73,21.03 22.3,21.27 22.35,21.75C22.35,23.32,21.07,24.6,19.5,24.6L17,24.6
+               14.5,24.6C12.93,24.6,11.65,23.32,11.65,21.75L11.7,21.27 11.27,21.03 10.95,20.82
+               10.53,20.47 10.18,20.05 9.97,19.73 9.7,19.25 9.53,18.7 9.46,18.31 9.4,17.75 9.4,13.25
+               9.46,12.69 9.53,12.3 9.7,11.75 9.97,11.27 10.18,10.95 10.53,10.53 10.95,10.18
+               11.27,9.97 11.75,9.7 12.3,9.53 12.69,9.46 13.25,9.4z"/>
     </clipPath>
   </defs>
-  <g clip-path="url(#stats-device-chart)">
-    <g transform="scale(0.9)">
-      <rect x="3" y="15" width="4" height="6" rx="1.105" />
-      <rect x="10" y="3" width="4" height="18" rx="1.105" />
-      <rect x="17" y="9" width="4" height="12" rx="1.105" />
-    </g>
+  <g fill="currentColor" stroke="none" clip-path="url(#stats-device-badge-cutout)">
+    <rect x="2.375" y="12" width="3.75" height="8" rx="1.875"/>
+    <rect x="9.125" y="2" width="3.75" height="18" rx="1.875"/>
+    <rect x="15.875" y="5.75" width="3.75" height="14.25" rx="1.875"/>
   </g>
-  <g stroke-width="1.1">
-    <rect x="16.7" y="17.3" width="4.6" height="3" rx=".4" />
-    <path d="M19 20.3v1M17.9 21.3h2.2" />
+  <g stroke-width="2">
+    <rect x="12.5" y="12.5" width="9" height="6" rx="1"/>
+    <path d="M17 18.5v3m-2.5 0h5"/>
   </g>
 </svg>

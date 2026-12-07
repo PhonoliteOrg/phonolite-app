@@ -7,7 +7,7 @@ import 'package:phonolite_app/application/controllers/playlists/playlist_editor_
 import 'package:phonolite_app/data/models/app/action_scope.dart';
 import 'package:phonolite_app/ui/controller_binding.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_text_field.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/obsidian_tap_target.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/modal_action_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_editor_dialog.dart';
@@ -284,7 +284,10 @@ class _PlaylistImagePicker extends StatelessWidget {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(PhonoliteIcons.imagePlus, color: ObsidianPalette.textMuted, size: 34),
+                        IconTheme.merge(
+                          data: const IconThemeData(color: ObsidianPalette.textMuted),
+                          child: const SvgAssetIcon(assetName: 'assets/icons/phonolite/image-plus.svg', size: 34),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           'Choose image',

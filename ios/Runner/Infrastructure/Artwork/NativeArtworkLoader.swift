@@ -40,7 +40,7 @@ final class NativeArtworkLoader {
   func load(_ source: ArtworkSource, completion: @escaping (Data?) -> Void) -> Bool {
     if let path = source.path {
       localReadQueue.async {
-        completion(try? Data(contentsOf: URL(fileURLWithPath: path)))
+        completion(PinnedArtworkSession.fileArtwork(URL(fileURLWithPath: path)))
       }
 
       return true
@@ -57,16 +57,18 @@ final class NativeArtworkLoader {
 
     let request = PinnedArtworkSession.request(url: url, token: source.token)
 
-    let task = requestSession.dataTask(with: request) { data, response, error in
-      guard error == nil, let response = response as? HTTPURLResponse,
-            (200..<300).contains(response.statusCode) else {
-        completion(nil)
+    let task = PinnedArtworkSession.artworkTask(in: requestSession, request: request, completion: completion)
+      ?? requestSession.dataTask(with: request) { data, response, error in
+        guard error == nil, let response = response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode),
+              let data, data.count <= PinnedArtworkSession.maximumArtworkBytes else {
+          completion(nil)
 
-        return
+          return
+        }
+
+        completion(data)
       }
-
-      completion(data)
-    }
 
     self.task = task
     task.resume()

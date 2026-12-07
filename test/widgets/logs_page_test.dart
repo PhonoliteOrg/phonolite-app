@@ -11,6 +11,7 @@ import 'package:phonolite_app/pages/logs/logs_page.dart';
 import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/features/logs/widgets/message_log.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_toggle_option.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 
 import '../support/widget_test_helpers.dart';
 
@@ -77,6 +78,7 @@ void main() {
       );
       await tester.pumpWidget(wrapInTestApp(MessageLog(messages: entries)));
       await tester.pumpAndSettle();
+      expect(find.byIcon(PhonoliteIcons.copy), findsOneWidget);
       expect(find.byType(Text).evaluate().length, lessThan(50));
       expect(entries.first.formats, 0);
       expect(entries.last.formats, greaterThan(0));

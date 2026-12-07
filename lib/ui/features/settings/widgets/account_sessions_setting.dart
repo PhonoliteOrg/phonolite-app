@@ -4,6 +4,7 @@ import 'package:phonolite_app/application/controllers/settings/account_sessions_
 import 'package:phonolite_app/ui/controller_binding.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_divider.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_row.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/confirmation_modal.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
@@ -113,10 +114,10 @@ class _AccountSessionsSettingState extends State<AccountSessionsSetting>
           key: const ValueKey('sign-out-other-devices'),
           child: buildSettingsRow(
             context,
-            leading: const Icon(PhonoliteIcons.logOut),
+            leading: const PhonoliteIcon(PhonoliteIcons.logOut),
             title: 'Sign out other devices',
             subtitle: 'Keep this device signed in and stop other app sessions.',
-            trailing: const Icon(PhonoliteIcons.chevronRight),
+            trailing: const PhonoliteIcon(PhonoliteIcons.chevronRight),
             onTap: _busy ? null : _signOutOtherDevices,
           ),
         ),
@@ -125,10 +126,10 @@ class _AccountSessionsSettingState extends State<AccountSessionsSetting>
           key: const ValueKey('sign-out-all-devices'),
           child: buildSettingsRow(
             context,
-            leading: Icon(PhonoliteIcons.logOut, color: Theme.of(context).colorScheme.error),
+            leading: PhonoliteIcon(PhonoliteIcons.logOut, color: Theme.of(context).colorScheme.error),
             title: 'Sign out all devices',
             subtitle: 'Admin console sessions stay signed in.',
-            trailing: const Icon(PhonoliteIcons.chevronRight),
+            trailing: const PhonoliteIcon(PhonoliteIcons.chevronRight),
             titleColor: Theme.of(context).colorScheme.error,
             onTap: _busy ? null : _signOutAllDevices,
           ),

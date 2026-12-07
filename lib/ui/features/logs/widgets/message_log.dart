@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:phonolite_app/data/models/diagnostics/log_entry.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/list_clear_icon.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_section_header.dart';
@@ -66,7 +68,7 @@ class _MessageLogState extends State<MessageLog> {
 
     final copyButton = TextButton.icon(
       onPressed: withButtonHaptic(canCopy ? _copyMessages : null),
-      icon: const Icon(PhonoliteIcons.copyCheck),
+      icon: const PhonoliteIcon(PhonoliteIcons.copy),
       label: const Text('Copy All'),
     );
 
@@ -74,7 +76,7 @@ class _MessageLogState extends State<MessageLog> {
         ? null
         : TextButton.icon(
             onPressed: withButtonHaptic(widget.onClear),
-            icon: const Icon(PhonoliteIcons.listX),
+            icon: const ListClearIcon(),
             label: const Text('Clear'),
           );
 

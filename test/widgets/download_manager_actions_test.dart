@@ -10,7 +10,7 @@ import 'package:phonolite_app/ui/shared/music/albums/album_row_tile.dart';
 import 'package:phonolite_app/ui/shared/music/artists/artist_row_tile.dart';
 import 'package:phonolite_app/ui/shared/music/tracks/track_row_tile.dart';
 import 'package:phonolite_app/ui/features/downloads/widgets/download_manager_panel.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/list_clear_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart';
 
 import '../support/widget_test_helpers.dart';
@@ -102,7 +102,7 @@ void main() {
           );
           final clear = find.byTooltip('Clear all jobs and cache');
           final button = tester.widget<TechButton>(find.ancestor(of: clear, matching: find.byType(TechButton)));
-          expect(button.icon, PhonoliteIcons.listX);
+          expect(button.iconWidget, isA<ListClearIcon>());
           final previousClears = controller.clears;
           if (!entry.canClear) {
             expect(button.onTap, isNull);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
@@ -45,7 +46,10 @@ class _CompactHeroDetailsState extends State<CompactHeroDetails> {
               children: [
                 Text(widget.label),
                 const SizedBox(width: 4),
-                RotatedBox(quarterTurns: _expanded ? 2 : 0, child: const Icon(PhonoliteIcons.chevronDown, size: 14)),
+                RotatedBox(
+                  quarterTurns: _expanded ? 2 : 0,
+                  child: const PhonoliteIcon(PhonoliteIcons.chevronDown, size: 14),
+                ),
               ],
             ),
           ),

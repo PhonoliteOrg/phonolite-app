@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:phonolite_app/application/app/app_controller.dart';
 import 'package:phonolite_app/application/controllers/playback/playback_controls_controller.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_play_button.dart';
-import 'package:phonolite_app/ui/features/playback/widgets/components/playback_repeat_label.dart';
-import 'package:phonolite_app/ui/features/playback/widgets/components/playback_shuffle_labels.dart';
+import 'package:phonolite_app/ui/features/playback/widgets/components/playback_mode_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
@@ -32,6 +31,7 @@ class PlaybackCommandZone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final iconSize = s(24);
 
     final transportEnabled = PlaybackControlsController.transportControlsEnabled(state);
     final playEnabled = transportEnabled && !state.isLoading;
@@ -43,20 +43,13 @@ class PlaybackCommandZone extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ObsidianHudIconButton(
-              semanticLabel: playbackShuffleButtonLabel(state.shuffleMode),
-              icon: PhonoliteIcons.shuffle,
-              isActive: state.shuffleMode != ShuffleMode.off,
-              toggled: state.shuffleMode != ShuffleMode.off,
-              onPressed: onShuffle,
-              size: s(24),
-            ),
+            PlaybackModeButton.shuffle(mode: state.shuffleMode, onPressed: onShuffle, size: iconSize),
             SizedBox(width: s(6)),
             ObsidianHudIconButton(
               semanticLabel: 'Previous track',
               icon: PhonoliteIcons.skipBack,
               onPressed: transportEnabled ? onPrev : null,
-              size: s(26),
+              size: iconSize,
             ),
             SizedBox(width: s(8)),
             PlaybackHudPlayButton(
@@ -69,24 +62,17 @@ class PlaybackCommandZone extends StatelessWidget {
               semanticLabel: 'Stop',
               icon: PhonoliteIcons.square,
               onPressed: transportEnabled ? onStop : null,
-              size: s(28),
+              size: iconSize,
             ),
             SizedBox(width: s(6)),
             ObsidianHudIconButton(
               semanticLabel: 'Next track',
               icon: PhonoliteIcons.skipForward,
               onPressed: transportEnabled ? onNext : null,
-              size: s(26),
+              size: iconSize,
             ),
             SizedBox(width: s(6)),
-            ObsidianHudIconButton(
-              semanticLabel: playbackRepeatButtonLabel(state.repeatMode),
-              icon: PhonoliteIcons.repeat,
-              isActive: state.repeatMode == PlaybackRepeatMode.one,
-              toggled: state.repeatMode == PlaybackRepeatMode.one,
-              onPressed: onRepeat,
-              size: s(24),
-            ),
+            PlaybackModeButton.repeat(mode: state.repeatMode, onPressed: onRepeat, size: iconSize),
           ],
         ),
       ],

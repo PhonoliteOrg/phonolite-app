@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/constants.dart';
@@ -43,7 +44,7 @@ class CommandLinkButton extends StatelessWidget {
             TextStyle(fontFamily: ObsidianFonts.display, fontWeight: FontWeight.w600, letterSpacing: 1.6),
           ),
         ),
-        icon: const Icon(PhonoliteIcons.chevronLeft, size: 18),
+        icon: const PhonoliteIcon(PhonoliteIcons.chevronLeft, size: 18),
         label: Text(label.toUpperCase()),
       ),
     );

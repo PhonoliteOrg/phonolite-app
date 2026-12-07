@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/hover_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
@@ -64,7 +65,9 @@ class ObsidianModalListRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           trailing ??
-              (isSelected ? const Icon(PhonoliteIcons.check, color: ObsidianPalette.gold) : const SizedBox.shrink()),
+              (isSelected
+                  ? const PhonoliteIcon(PhonoliteIcons.check, color: ObsidianPalette.gold)
+                  : const SizedBox.shrink()),
         ],
       ),
     );

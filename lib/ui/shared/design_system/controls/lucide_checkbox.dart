@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 
@@ -62,7 +63,7 @@ class LucideCheckbox extends StatelessWidget {
         ),
         IgnorePointer(
           child: ExcludeSemantics(
-            child: Icon(value ? PhonoliteIcons.squareCheck : PhonoliteIcons.square, size: 20, color: color),
+            child: PhonoliteIcon(value ? PhonoliteIcons.squareCheck : PhonoliteIcons.square, size: 20, color: color),
           ),
         ),
       ],

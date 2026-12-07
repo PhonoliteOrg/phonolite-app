@@ -10,6 +10,7 @@ import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/search_hud.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/empty_state.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/confirmation_modal.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_list.dart';
@@ -210,7 +211,8 @@ class _AddToPlaylistModalState extends BaseAlertModalState<AddToPlaylistModal> {
         excludeFromSemantics: true,
         child: ObsidianHudIconButton(
           semanticLabel: isInPlaylist ? 'Remove from playlist' : 'Add to playlist',
-          icon: isInPlaylist ? PhonoliteIcons.trash2 : PhonoliteIcons.plus,
+          icon: isInPlaylist ? null : PhonoliteIcons.plus,
+          iconWidget: isInPlaylist ? const SvgAssetIcon(assetName: 'assets/icons/phonolite/minus.svg') : null,
           size: ObsidianModalScope.usesTouchTargets(context) ? 24 : 20,
           onPressed: isInPlaylist && !mutating && (widget.onRemoved != null || widget.actionsForScope != null)
               ? () => _confirmRemoval(context, playlist)

@@ -9,10 +9,9 @@ import 'package:phonolite_app/data/models/library/album.dart';
 import 'package:phonolite_app/data/models/library/track.dart';
 import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/features/downloads/widgets/download_selection_toolbar.dart';
+import 'package:phonolite_app/ui/features/downloads/widgets/download_summary_button.dart';
 import 'package:phonolite_app/ui/features/downloads/widgets/remove_download_modal.dart';
 import 'package:phonolite_app/ui/features/playlists/widgets/add_to_playlist_modal.dart';
-import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/empty_state.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/loading_widgets.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
@@ -104,11 +103,11 @@ class AlbumDetailScreenState extends BasePageState<AlbumDetailScreen> {
                   ),
                 ]
               : [
-                  TechButton(
+                  DownloadSummaryButton(
                     label: downloadSummary.label,
-                    icon: downloadSummary.isComplete ? PhonoliteIcons.circleCheck : PhonoliteIcons.download,
+                    status: downloadSummary.status,
+                    progress: downloadSummary.total > 0 ? downloadSummary.downloaded / downloadSummary.total : 0,
                     iconOnly: compactHeaderActions,
-                    tooltip: downloadSummary.label,
                     onTap: !isLoading && downloadSummary.canStart
                         ? () => controller.downloadAlbum(_feature.album, tracks)
                         : null,

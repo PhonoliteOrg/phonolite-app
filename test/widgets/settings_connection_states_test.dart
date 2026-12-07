@@ -57,7 +57,10 @@ void main() {
         for (var i = 1; i < chevrons.evaluate().length; i++) chevrons.at(i),
         find.byKey(const ValueKey('gapless-resampling')),
         statisticsSwitch,
-        find.byIcon(PhonoliteIcons.trash2),
+        find.descendant(
+          of: find.byKey(const ValueKey('reset-listening-statistics')),
+          matching: find.byIcon(PhonoliteIcons.trash2),
+        ),
         if (compact) ...[
           find.byTooltip('Server actions'),
           for (var i = 0; i < 3; i++) find.byTooltip('Storage actions').at(i),
@@ -65,7 +68,7 @@ void main() {
         ] else ...[
           _buttonIcon('Disconnect', PhonoliteIcons.logOut),
           for (var i = 0; i < 3; i++) _buttonIcon('Open folder', PhonoliteIcons.folder).at(i),
-          _buttonIcon('Full reset', PhonoliteIcons.trash),
+          _buttonIcon('Full reset', PhonoliteIcons.trash2),
         ],
       ]) {
         expect(tester.getCenter(control).dx, closeTo(center, 0.01), reason: '$control');

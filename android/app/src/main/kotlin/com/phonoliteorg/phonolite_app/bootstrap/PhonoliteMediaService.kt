@@ -2,7 +2,6 @@ package com.phonoliteorg.phonolite_app.bootstrap
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.Process
 import android.support.v4.media.MediaBrowserCompat
 import androidx.core.app.ServiceCompat
 import androidx.media.MediaBrowserServiceCompat
@@ -14,6 +13,7 @@ import com.phonoliteorg.phonolite_app.infrastructure.media.MediaPendingIntents
 import com.phonoliteorg.phonolite_app.infrastructure.media.MediaServiceActions
 import com.phonoliteorg.phonolite_app.infrastructure.media.MediaServiceObserver
 import com.phonoliteorg.phonolite_app.infrastructure.media.MediaSessionController
+import com.phonoliteorg.phonolite_app.infrastructure.media.TrustedMediaCallers
 import com.phonoliteorg.phonolite_app.infrastructure.media.PlaybackNotificationController
 import com.phonoliteorg.phonolite_app.ui.media.MediaItemFactory
 import com.phonoliteorg.phonolite_app.ui.media.PlaybackNotificationFactory
@@ -21,25 +21,12 @@ import com.phonoliteorg.phonolite_app.ui.media.PlaybackNotificationFactory
 class PhonoliteMediaService :
   MediaBrowserServiceCompat(),
   MediaServiceObserver {
-  companion object {
-    // Root handed to browsers outside the trusted set: they may connect for the session token but see no library.
-    private const val EMPTY_ROOT = "empty_root"
-
-    // Browse surfaces allowed to read the library. MediaBrowserServiceCompat verifies the package against the uid.
-    private val TRUSTED_BROWSER_PACKAGES = setOf(
-      "com.google.android.projection.gearhead", // Android Auto
-      "com.google.android.carassistant", // Android Auto assistant
-      "com.android.car.media", // Android Automotive OS media center
-      "com.android.systemui", // Media controls and resumption
-      "com.google.android.googlequicksearchbox" // Google Assistant
-    )
-  }
-
   private lateinit var host: NativeHost
   private lateinit var browser: VehicleBrowseController
   private lateinit var mediaSession: MediaSessionController
   private lateinit var notifications: PlaybackNotificationController
   private val mediaItems = MediaItemFactory()
+  private val trustedMediaCallers by lazy { TrustedMediaCallers(this) }
 
   override fun onCreate() {
     super.onCreate()
@@ -79,9 +66,10 @@ class PhonoliteMediaService :
     return START_NOT_STICKY
   }
 
-  override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
-    if (!isTrustedBrowser(clientPackageName, clientUid)) {
-      return BrowserRoot(EMPTY_ROOT, null)
+  override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
+    if (!trustedMediaCallers.allows(clientPackageName, clientUid)) {
+      // MediaBrowserServiceCompat rejects a null root; an empty root still exposes the session token.
+      return null
     }
 
     return BrowserRoot(VehicleMediaIds.ROOT, null)
@@ -90,7 +78,7 @@ class PhonoliteMediaService :
   override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
     // Untrusted browsers can still subscribe to any id directly, so the check repeats per load.
     val caller = currentBrowserInfo
-    if (parentId == EMPTY_ROOT || !isTrustedBrowser(caller.packageName, caller.uid)) {
+    if (!trustedMediaCallers.allows(caller.packageName, caller.uid)) {
       result.sendResult(mutableListOf())
       return
     }
@@ -131,9 +119,6 @@ class PhonoliteMediaService :
 
     return true
   }
-
-  private fun isTrustedBrowser(packageName: String, uid: Int): Boolean =
-    uid == Process.myUid() || uid == Process.SYSTEM_UID || packageName in TRUSTED_BROWSER_PACKAGES
 
   private fun assembleMediaOwners() {
     browser = VehicleBrowseController(host.vehicleClient) { host.mediaController.availability }

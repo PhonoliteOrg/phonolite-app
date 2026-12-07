@@ -5,8 +5,10 @@ import 'package:phonolite_app/data/models/library/track.dart';
 import 'package:phonolite_app/infrastructure/server/server_connection.dart';
 import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_command_zone.dart';
+import 'package:phonolite_app/ui/features/playback/widgets/components/playback_expanded_controls.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/now_playing_bar.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/marquee_text.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
 import 'package:phonolite_app/ui/shared/music/like_icon_button.dart';
 
 import '../support/widget_test_helpers.dart';
@@ -17,9 +19,8 @@ void main() {
     final controller = await _controller(tester);
 
     try {
-      final state = _state(
-        controller,
-      ).copyWith(shuffleMode: ShuffleMode.all, repeatMode: PlaybackRepeatMode.one, isPlaying: true);
+      final state = _state(controller)
+          .copyWith(shuffleMode: ShuffleMode.all, repeatMode: PlaybackRepeatMode.one, isPlaying: true);
       await tester.pumpWidget(
         wrapInTestApp(
           Center(
@@ -40,6 +41,12 @@ void main() {
         expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
       }
 
+      final outlines = find.byType(SvgAssetIcon);
+      expect(outlines, findsNWidgets(5));
+      expect(outlines.evaluate().map((icon) => tester.getSize(find.byWidget(icon.widget))).toSet(), {
+        const Size.square(24),
+      });
+
       expect(
         tester.getSemantics(find.bySemanticsLabel('Shuffle: Whole Library')),
         isSemantics(label: 'Shuffle: Whole Library', isButton: true, hasToggledState: true, isToggled: true),
@@ -58,6 +65,45 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(controller.close);
       semantics.dispose();
+    }
+  });
+
+  testWidgets('expanded transport scales both sides of the play button equally', (tester) async {
+    final controller = await _controller(tester);
+    try {
+      await tester.pumpWidget(
+        wrapInTestApp(
+          Center(
+            child: SizedBox(
+              width: 400,
+              child: PlaybackExpandedControls(
+                state: _state(controller),
+                onPlayPause: () {},
+                onPrev: () {},
+                onNext: () {},
+                onStop: () {},
+                onShuffle: () {},
+                onRepeat: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final outlines = find.byType(SvgAssetIcon);
+      expect(outlines, findsNWidgets(5));
+      final paintedWidths = outlines.evaluate().map((icon) {
+        final box = tester.renderObject<RenderBox>(find.byWidget(icon.widget));
+        return box.localToGlobal(box.size.topRight(Offset.zero)).dx - box.localToGlobal(Offset.zero).dx;
+      }).toList();
+      expect(paintedWidths.first, lessThan(32), reason: 'the available width requires scaling');
+      for (final width in paintedWidths) {
+        expect(width, closeTo(paintedWidths.first, 0.01));
+      }
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(controller.close);
     }
   });
 

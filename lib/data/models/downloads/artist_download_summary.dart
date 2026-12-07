@@ -1,3 +1,5 @@
+import 'package:phonolite_app/data/models/downloads/download_status.dart';
+
 class ArtistDownloadSummary {
   final int total;
   final int downloaded;
@@ -23,18 +25,30 @@ class ArtistDownloadSummary {
       !isComplete &&
       (total == 0 || downloaded + active < total || failed > 0);
 
-  String get label {
+  OfflineDownloadStatus? get status {
     if (hasActiveArtistJob || (active > 0 && !canStart)) {
-      return 'Downloading';
+      return OfflineDownloadStatus.downloading;
     }
 
     if (isComplete) {
-      return 'Downloaded';
+      return OfflineDownloadStatus.downloaded;
     }
 
     if (failed > 0) {
-      return 'Retry Downloads';
+      return OfflineDownloadStatus.failed;
     }
+
+    return null;
+  }
+
+  String get label {
+    final statusLabel = switch (status) {
+      OfflineDownloadStatus.downloading => 'Downloading',
+      OfflineDownloadStatus.downloaded => 'Downloaded',
+      OfflineDownloadStatus.failed => 'Retry Downloads',
+      _ => null,
+    };
+    if (statusLabel != null) return statusLabel;
 
     if (downloaded > 0 || active > 0) {
       return 'Download Missing';

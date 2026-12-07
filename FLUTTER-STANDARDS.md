@@ -461,6 +461,7 @@ Other layout rules:
 - **Catch-all handlers justify themselves.** A handler that catches everything either rethrows, records the failure through the logging owner, or carries a comment saying why the failure does not matter. An empty catch body is never acceptable. Failed is not empty: a failed load does not return an empty list.
 - **Error messages keep their cause.** A message names one cause and carries the underlying error. Never replace a specific failure with a message that covers several possible causes.
 - **Every wait on I/O is bounded, and a timeout stops the work.** Network reads use an idle timeout that restarts on progress, so half-open connections are detected. On timeout, abort the underlying request or connection, not only the wait. Error bodies and other untrusted responses are read up to a size limit and decoded leniently.
+- **Remote work respects the server's admission contract.** Before sending a collection, check the endpoint's item, field-size and payload limits. Put paging or batching in the shared endpoint client so every caller follows the same limit; bound the number of in-flight pages. Define how partial failures are reported, and test the exact boundary and one item beyond it. Client limits improve behavior but do not replace server enforcement.
 - **Independent cleanup steps are isolated.** In teardown and shutdown each release runs even if an earlier one failed. Shutdown cancels in-flight work first, then waits with a bound.
 - **Chained work isolates failures.** A queue or promise chain never lets one failure skip later work or leave errors unhandled on its tail. Return to a caller only the outcome that caller asked for, not a shared in-flight operation whose failure belongs to another caller.
 - **Fire-and-forget calls handle their own errors** where they are issued.
@@ -490,6 +491,7 @@ Other layout rules:
 - **Destructive cleanup acts only on confirmed absence.** "Not readable right now" (an unmounted drive, a locked keystore, a transient I/O error) is not "gone" and never deletes user data, references or credentials. When a stored item cannot be decrypted or parsed, distinguish a permanent failure from a transient one before resetting anything.
 - A deferred delete checks that nothing references its path again before it runs, because deterministic paths are reused.
 - Untrusted or corrupt stored data produces an error result, never a crash.
+- Account-owned collections, queues and event histories have explicit growth and retention limits at their storage owner. Enforce the limits on every mutation path, including background updates; bound replay reads and remove dependent records when their owner is deleted. Test an over-limit write leaves the previous state intact.
 
 ---
 
@@ -821,6 +823,7 @@ Keep established public names when a source move alone is enough. Do not move in
 8. Formatting and static analysis pass for affected files, and behavioral checks cover material changes.
 9. API behavior the change relies on is confirmed ([1.4](#14-verify-dont-assume)); everything started has an owner, a bound and an exit path; failures are neither swallowed nor turned into empty results.
 10. A fix addresses every occurrence of its mistake and has a regression test that fails without it.
+11. New network or durable-data flows state their request, concurrency and retention bounds; tests cover boundary sizes, partial failure and cleanup where applicable.
 
 ### 5.3 Verification
 

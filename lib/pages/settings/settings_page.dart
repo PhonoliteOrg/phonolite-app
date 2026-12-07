@@ -31,8 +31,9 @@ export 'package:phonolite_app/ui/features/settings/widgets/offline_storage_secti
 class SettingsPage extends BaseStatelessPage {
   final DisplaySettingsController? displaySettings;
   final DownloadSettingsController? downloadSettings;
+  final VoidCallback? onOpenSignIn;
 
-  const SettingsPage({super.key, this.displaySettings, this.downloadSettings});
+  const SettingsPage({super.key, this.displaySettings, this.downloadSettings, this.onOpenSignIn});
 
   Widget _settingsContent(
     BuildContext context,
@@ -60,7 +61,7 @@ class SettingsPage extends BaseStatelessPage {
                 GeneralSettingsSection(
                   controller: controller,
                   authState: authState,
-                  onLogin: () => Navigator.of(context).push(LoginPage.route(controller)),
+                  onLogin: onOpenSignIn ?? () => Navigator.of(context).push(LoginPage.route(controller)),
                   onCustomShuffle: () => Navigator.of(context).push(CustomShuffleSettingsPage.route()),
                 ),
                 const SizedBox(height: 24),

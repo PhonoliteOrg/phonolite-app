@@ -7,6 +7,7 @@ import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/features/playlists/widgets/add_to_playlist_modal.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_list_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_overflow_action_button.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
@@ -91,7 +92,7 @@ class SearchResultTile extends StatelessWidget {
                 resolveActions: () => _resolveTrackActions(context, controller),
               ),
             )
-          : Icon(PhonoliteIcons.chevronRight, size: isCompact ? 22 : 24, color: Colors.white38),
+          : PhonoliteIcon(PhonoliteIcons.chevronRight, size: isCompact ? 22 : 24, color: Colors.white38),
     );
   }
 }
@@ -177,7 +178,11 @@ class _SearchResultArtworkState extends State<_SearchResultArtwork> {
             top: size - spill,
             width: badgeSize,
             height: badgeSize,
-            child: Icon(searchResultIconForKind(widget.result.kind), size: badgeSize, color: ObsidianPalette.gold),
+            child: PhonoliteIcon(
+              searchResultIconForKind(widget.result.kind),
+              size: badgeSize,
+              color: ObsidianPalette.gold,
+            ),
           ),
         ],
       ),

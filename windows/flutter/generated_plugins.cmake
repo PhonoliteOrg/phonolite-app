@@ -12,8 +12,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
-  phonolite_local_audio
   phonolite_opus
+  phonolite_local_audio
   phonolite_quic
 )
 

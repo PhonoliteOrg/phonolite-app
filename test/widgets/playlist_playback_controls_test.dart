@@ -363,11 +363,16 @@ void main() {
         expect(find.text('LOOP'), findsOneWidget);
         Rect controlRect(IconData icon) =>
             tester.getRect(find.byWidgetPredicate((widget) => widget is ObsidianHudIconButton && widget.icon == icon));
+        Rect modeRect(String name) => tester.getRect(
+          find.byWidgetPredicate(
+            (widget) => widget is ObsidianHudIconButton && widget.semanticLabel.startsWith(name),
+          ),
+        );
         final previous = controlRect(PhonoliteIcons.skipBack);
         final next = controlRect(PhonoliteIcons.skipForward);
-        final shuffle = controlRect(PhonoliteIcons.shuffle);
+        final shuffle = modeRect('Shuffle');
         final stop = controlRect(PhonoliteIcons.square);
-        final repeat = controlRect(PhonoliteIcons.repeat);
+        final repeat = modeRect('Repeat');
         expect(previous.center.dy, next.center.dy);
         expect(repeat.center.dy, previous.center.dy);
         expect(stop.center.dy, repeat.center.dy);

@@ -19,6 +19,7 @@ import 'package:phonolite_app/ui/shared/design_system/icons/playlist_add_icon.da
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_theme.dart';
 import 'package:phonolite_app/ui/shared/music/artwork/album_art.dart';
+import 'package:phonolite_app/ui/shared/music/like_icon.dart';
 import 'package:phonolite_app/ui/shell/adaptive_scaffold.dart';
 import 'package:phonolite_app/ui/shell/navigation/app_bottom_navigation.dart';
 import 'package:phonolite_app/ui/shell/navigation/app_side_navigation.dart';
@@ -215,7 +216,7 @@ void main() {
             find.byIcon(PhonoliteIcons.skipForward),
             find.byIcon(PhonoliteIcons.repeat),
             find.byType(PlaylistAddIcon),
-            find.byIcon(PhonoliteIcons.heart),
+            find.byType(LikeIcon),
             find.byIcon(PhonoliteIcons.speaker),
             find.text('AUTO'),
           ]) {
@@ -257,7 +258,7 @@ void main() {
 
         final play = _renderedRect(tester, _controlHitTarget(find.byIcon(Icons.play_arrow)));
         final next = _renderedRect(tester, _controlHitTarget(find.byIcon(PhonoliteIcons.skipForward)));
-        final like = _renderedRect(tester, _controlHitTarget(find.byIcon(PhonoliteIcons.heart)));
+        final like = _renderedRect(tester, _controlHitTarget(find.byType(LikeIcon)));
         await tester.tapAt(Offset(play.left + 1, play.center.dy));
         await tester.pump(const Duration(milliseconds: 250));
         await tester.tapAt(Offset(next.right - 1, next.center.dy));
@@ -510,7 +511,7 @@ void _expectDesktopLayout(WidgetTester tester) {
 
   final outputControls = [
     find.byType(PlaylistAddIcon),
-    find.byIcon(PhonoliteIcons.heart),
+    find.byType(LikeIcon),
     find.byIcon(PhonoliteIcons.speaker),
   ].map((finder) => _renderedRect(tester, finder)).toList();
   for (var index = 0; index < outputControls.length; index++) {
@@ -545,7 +546,7 @@ Map<String, Rect> _playerMeasurements(WidgetTester tester, String playback) {
     'play icon': find.byIcon(Icons.play_arrow),
     'next icon': find.byIcon(PhonoliteIcons.skipForward),
     'playlist icon': find.byType(PlaylistAddIcon),
-    'like icon': find.byIcon(PhonoliteIcons.heart),
+    'like icon': find.byType(LikeIcon),
     'device icon': find.byIcon(PhonoliteIcons.speaker),
     'volume icon': find.byIcon(PhonoliteIcons.volume2),
     'volume slider': _volumeSlider(),

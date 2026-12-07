@@ -498,6 +498,39 @@ void main() {
       expect(manifest.unavailable.single.reason, 'track not found');
     });
 
+    test('createDownloadBatch splits large requests and combines results in order', () async {
+      final requestSizes = <int>[];
+      final connection = ServerConnection(
+        baseUrl: 'http://example.test/api',
+        client: MockClient((request) async {
+          final payload = jsonDecode(request.body) as Map<String, dynamic>;
+          final ids = (payload['track_ids'] as List).cast<String>();
+          requestSizes.add(ids.length);
+          expect(payload['client_batch_id'], 'client-batch');
+          return http.Response(
+            jsonEncode({
+              'schema_version': 1,
+              'batch_id': 'client-batch',
+              'created_at': 123,
+              'items': <Object>[],
+              'unavailable': [
+                for (final id in ids) {'track_id': id, 'reason': 'missing'},
+              ],
+            }),
+            200,
+          );
+        }),
+      )..setToken('token-1');
+      final ids = [for (var index = 0; index < 65; index++) 'track-$index'];
+
+      final manifest = await connection.createDownloadBatch(ids, clientBatchId: 'client-batch');
+
+      expect(requestSizes, [64, 1]);
+      expect(manifest.batchId, 'client-batch');
+      expect(manifest.unavailable.map((item) => item.trackId), ids);
+      connection.close();
+    });
+
     test('matchTracks posts descriptors and parses strict matches', () async {
       late Uri capturedUri;
       Map<String, dynamic>? payload;

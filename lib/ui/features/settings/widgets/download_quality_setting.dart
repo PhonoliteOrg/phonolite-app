@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:phonolite_app/application/controllers/settings/download_settings_controller.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/download_quality_selection.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_row.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 
 class DownloadQualitySetting extends StatelessWidget {
@@ -32,11 +33,11 @@ class DownloadQualitySetting extends StatelessWidget {
       key: const ValueKey('download-quality-setting'),
       child: buildSettingsRow(
         context,
-        leading: const Icon(PhonoliteIcons.download),
+        leading: const PhonoliteIcon(PhonoliteIcons.download),
         title: 'Download quality',
         subtitle: _subtitle,
         subtitleMaxLines: null,
-        trailing: const Icon(PhonoliteIcons.chevronRight),
+        trailing: const PhonoliteIcon(PhonoliteIcons.chevronRight),
         onTap: onOpen,
       ),
     ),

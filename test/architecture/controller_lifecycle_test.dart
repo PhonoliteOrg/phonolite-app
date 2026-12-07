@@ -2241,6 +2241,26 @@ void main() {
     expect(ServerTrustRegistry.lookup(other), testServerTrust);
   });
 
+  test('disconnect keeps server trust until the logout request completes', () async {
+    _mockTrustVault();
+    final connection = _PasswordConnection();
+    final logoutResponse = Completer<void>();
+    connection.logoutResponse = logoutResponse.future;
+    final harness = _Harness(authenticated: true, connection: connection);
+    addTearDown(harness.controller.close);
+    await harness.startRemote();
+
+    final disconnecting = harness.controller.logout();
+    expect(connection.logoutRequests, 1);
+    expect(connection.token, isNull);
+    expect(connection.trust, testServerTrust);
+    expect(harness.controller.authState.isAuthorized, isFalse);
+
+    logoutResponse.complete();
+    await disconnecting;
+    expect(connection.trust, isNull);
+  });
+
   test('session restoration cannot reinstate an identity while disconnecting', () async {
     _mockTrustVault();
     final connection = _PasswordConnection();

@@ -33,12 +33,26 @@ class CollectionDownloadSummary {
     null => false,
   };
 
-  String get label {
+  OfflineDownloadStatus? get status {
     if (isComplete) {
-      return 'Downloaded';
+      return OfflineDownloadStatus.downloaded;
     }
 
-    final requestLabel = switch (requestStatus) {
+    if (_hasPendingRequest ||
+        requestStatus == OfflineDownloadStatus.failed ||
+        requestStatus == OfflineDownloadStatus.corrupt) {
+      return requestStatus;
+    }
+
+    if (active > 0) {
+      return OfflineDownloadStatus.downloading;
+    }
+
+    return failed > 0 ? OfflineDownloadStatus.failed : null;
+  }
+
+  String get label {
+    final statusLabel = switch (status) {
       OfflineDownloadStatus.queued => 'Queued',
       OfflineDownloadStatus.preparing => 'Preparing',
       OfflineDownloadStatus.downloading => 'Downloading',
@@ -46,19 +60,12 @@ class CollectionDownloadSummary {
       OfflineDownloadStatus.paused => 'Paused',
       OfflineDownloadStatus.removing => 'Removing',
       OfflineDownloadStatus.failed || OfflineDownloadStatus.corrupt => 'Retry Downloads',
-      OfflineDownloadStatus.downloaded || OfflineDownloadStatus.canceled || null => null,
+      OfflineDownloadStatus.downloaded => 'Downloaded',
+      OfflineDownloadStatus.canceled || null => null,
     };
 
-    if (requestLabel != null) {
-      return requestLabel;
-    }
-
-    if (active > 0) {
-      return 'Downloading';
-    }
-
-    if (failed > 0) {
-      return 'Retry Downloads';
+    if (statusLabel != null) {
+      return statusLabel;
     }
 
     if (downloaded > 0) {

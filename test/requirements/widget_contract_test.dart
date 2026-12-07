@@ -30,7 +30,6 @@ import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart'
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/playlist_add_icon.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/dismissible_selection_area.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/empty_state.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/confirmation_modal.dart';
@@ -42,6 +41,7 @@ import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_theme.dart'
 import 'package:phonolite_app/ui/shared/music/albums/album_row_tile.dart';
 import 'package:phonolite_app/ui/shared/music/artists/artist_row_tile.dart';
 import 'package:phonolite_app/ui/shared/music/collection_view_toggle_button.dart';
+import 'package:phonolite_app/ui/shared/music/like_icon.dart';
 import 'package:phonolite_app/ui/shared/music/like_icon_button.dart';
 import 'package:phonolite_app/ui/shared/music/tracks/track_row_tile.dart';
 
@@ -824,7 +824,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'liked');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(PhonoliteIcons.trash2));
+      await tester.tap(find.byTooltip('Remove from playlist'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('YES'));
       await tester.pumpAndSettle();
@@ -863,14 +863,7 @@ void main() {
       expect(find.textContaining('Boards of Canada'), findsOneWidget);
       expect(find.text('05:21'), findsOneWidget);
       expect(find.byType(PlaylistAddIcon), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is SvgAssetIcon &&
-              widget.assetName == 'assets/icons/lucide/heart-filled.svg',
-        ),
-        findsOneWidget,
-      );
+      expect(tester.widget<LikeIcon>(find.byType(LikeIcon)).isLiked, isTrue);
       expect(find.byIcon(PhonoliteIcons.trash2), findsOneWidget);
     });
 
@@ -912,7 +905,7 @@ void main() {
 
       expect(find.text('05:21'), findsNothing);
       expect(find.byIcon(PhonoliteIcons.download), findsNothing);
-      expect(find.byIcon(PhonoliteIcons.heart), findsNothing);
+      expect(find.byType(LikeIcon), findsNothing);
       expect(find.byType(PlaylistAddIcon), findsNothing);
       expect(find.byIcon(PhonoliteIcons.trash2), findsNothing);
       expect(find.byTooltip('Track actions'), findsOneWidget);
@@ -1035,7 +1028,7 @@ void main() {
 
       expect(find.byTooltip('Remove download'), findsOneWidget);
       expect(find.byIcon(PhonoliteIcons.trash2), findsOneWidget);
-      expect(find.byIcon(PhonoliteIcons.circleCheck), findsNothing);
+      expect(find.byIcon(PhonoliteIcons.circleCheck), findsOneWidget);
       await tester.tap(find.byTooltip('Remove download'));
       await tester.pump();
 

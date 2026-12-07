@@ -12,11 +12,34 @@ import 'package:phonolite_app/infrastructure/server/api/json_api_endpoint.dart';
 import 'package:phonolite_app/infrastructure/server/transport/api_transport.dart';
 
 class DownloadsApi extends JsonApiEndpoint {
+  static const int _batchSize = 64;
+
   final String Function(String trackId) _trackDownloadUrl;
 
   DownloadsApi(super.transport, {required this._trackDownloadUrl});
 
   Future<DownloadBatchManifest> createDownloadBatch(List<String> trackIds, {String? clientBatchId}) async {
+    if (trackIds.length <= _batchSize) {
+      return _createDownloadBatchPage(trackIds, clientBatchId: clientBatchId);
+    }
+
+    final manifests = <DownloadBatchManifest>[];
+    // The legacy server treats client_batch_id as a correlation ID and does not persist batch state.
+    for (var offset = 0; offset < trackIds.length; offset += _batchSize) {
+      final end = offset + _batchSize < trackIds.length ? offset + _batchSize : trackIds.length;
+      manifests.add(await _createDownloadBatchPage(trackIds.sublist(offset, end), clientBatchId: clientBatchId));
+    }
+    final first = manifests.first;
+    return DownloadBatchManifest(
+      schemaVersion: first.schemaVersion,
+      batchId: first.batchId,
+      createdAt: first.createdAt,
+      items: [for (final manifest in manifests) ...manifest.items],
+      unavailable: [for (final manifest in manifests) ...manifest.unavailable],
+    );
+  }
+
+  Future<DownloadBatchManifest> _createDownloadBatchPage(List<String> trackIds, {String? clientBatchId}) async {
     final payload = <String, dynamic>{
       'track_ids': trackIds,
       if (clientBatchId != null && clientBatchId.trim().isNotEmpty) 'client_batch_id': clientBatchId.trim(),

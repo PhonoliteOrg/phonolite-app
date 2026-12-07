@@ -13,7 +13,7 @@ import 'package:phonolite_app/ui/features/playlists/widgets/playlist_section.dar
 import 'package:phonolite_app/ui/settings_scope.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_widgets.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/edit_icon.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/playlist_add_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/confirmation_modal.dart';
 import 'package:phonolite_app/ui/shared/music/collection_view_toggle_button.dart';
 import 'package:phonolite_app/ui/shared/music/source_section_slivers.dart';
@@ -161,7 +161,7 @@ class _PlaylistsPageState extends BasePageState<PlaylistsPage> {
                       excludeFromSemantics: true,
                       child: ObsidianHudIconButton(
                         semanticLabel: 'Create playlist',
-                        icon: PhonoliteIcons.plus,
+                        iconWidget: const PlaylistAddIcon(),
                         size: headerActionIconSize,
                         onPressed: () => _openCreate(canCreateServer: authState.isAuthorized),
                       ),

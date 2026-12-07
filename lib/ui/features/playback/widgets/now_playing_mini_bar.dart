@@ -13,6 +13,7 @@ import 'package:phonolite_app/ui/features/playback/widgets/components/playback_t
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_tech_tag_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/marquee_text.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/button_haptics.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
@@ -128,7 +129,11 @@ class NowPlayingMiniBar extends StatelessWidget {
                           fit: StackFit.expand,
                           children: [
                             track == null
-                                ? Icon(PhonoliteIcons.music, color: ObsidianPalette.textMuted, size: artSize * 0.5)
+                                ? PhonoliteIcon(
+                                    PhonoliteIcons.music,
+                                    color: ObsidianPalette.textMuted,
+                                    size: artSize * 0.5,
+                                  )
                                 : AlbumArt(title: track.album, size: artSize, imageUrl: imageUrl, thumbnail: false),
                             if (state.isLoading)
                               ColoredBox(

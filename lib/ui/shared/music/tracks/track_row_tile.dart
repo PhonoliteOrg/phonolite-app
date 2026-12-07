@@ -14,13 +14,13 @@ import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_varia
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/playlist_add_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/reload_icon.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
-import 'package:phonolite_app/ui/shared/design_system/interaction/obsidian_tap_target.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/hover_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scope.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
 import 'package:phonolite_app/ui/shared/music/artwork/album_art.dart';
+import 'package:phonolite_app/ui/shared/music/download_status_icon.dart';
+import 'package:phonolite_app/ui/shared/music/like_icon.dart';
 import 'package:phonolite_app/ui/shared/music/like_icon_button.dart';
 
 const double _trackActionButtonExtent = 38;
@@ -97,27 +97,26 @@ class TrackRowTile extends StatefulWidget {
     VoidCallback? onAddToPlaylist,
     VoidCallback? onDelete,
   }) {
-    final downloadAction = _DownloadStatusButton(
-      download: offlineDownload,
-      status: downloadStatus,
+    final effectiveStatus = downloadStatus ?? offlineDownload?.status;
+    final downloadAction = _DownloadActionButton(
+      status: effectiveStatus,
       onDownload: onDownload,
       onRetryDownload: onRetryDownload,
       onContinueDownload: onContinueDownload,
       onRemoveDownload: onRemoveDownload,
       isCompact: false,
     );
-    final removing = downloadAction.effectiveStatus == OfflineDownloadStatus.removing;
+    final removing = effectiveStatus == OfflineDownloadStatus.removing;
 
     return [
       if (onLike != null)
         ObsidianMenuAction(
           label: track.liked ? 'Unlike' : 'Like',
-          icon: track.liked ? null : PhonoliteIcons.heart,
-          iconWidget: track.liked ? const SvgAssetIcon(assetName: 'assets/icons/lucide/heart-filled.svg') : null,
+          iconWidget: LikeIcon(isLiked: track.liked),
           isActive: track.liked,
           onTap: removing ? null : onLike,
         ),
-      if (downloadAction.isVisible) downloadAction.menuAction,
+      if (downloadAction.action != null) downloadAction.menuAction,
       if (onAddToPlaylist != null)
         ObsidianMenuAction(
           label: 'Add to playlist',
@@ -310,8 +309,7 @@ class _TrackRowTileState extends State<TrackRowTile> with SingleTickerProviderSt
     final showLeading = selectionMode || widget.isPlaying || widget.leading != null || widget.showIndex;
     final downloadStatus = widget.downloadStatus ?? widget.offlineDownload?.status;
     final isDeleting = downloadStatus == OfflineDownloadStatus.removing;
-    final downloadButton = _DownloadStatusButton(
-      download: widget.offlineDownload,
+    final downloadButton = _DownloadActionButton(
       status: downloadStatus,
       onDownload: widget.onDownload,
       onRetryDownload: widget.onRetryDownload,
@@ -434,7 +432,15 @@ class _TrackRowTileState extends State<TrackRowTile> with SingleTickerProviderSt
                 ),
                 const SizedBox(width: 8),
               ],
-              if (!selectionMode && !actionsInMenu && downloadButton.isVisible) ...[
+              if (!selectionMode && downloadStatus != null && widget.albumArtOverlay == null) ...[
+                DownloadStatusIcon(
+                  status: downloadStatus,
+                  progress: widget.offlineDownload?.progress,
+                  size: actionIconSize,
+                ),
+                const SizedBox(width: 6),
+              ],
+              if (!selectionMode && !actionsInMenu && downloadButton.action != null) ...[
                 downloadButton,
                 SizedBox(width: actionGap),
               ],
@@ -460,6 +466,7 @@ class _TrackRowTileState extends State<TrackRowTile> with SingleTickerProviderSt
                 ObsidianHudIconButton(
                   semanticLabel: 'Delete',
                   icon: PhonoliteIcons.trash2,
+                  variant: TechButtonVariant.danger,
                   onPressed: isDeleting ? null : widget.onDelete,
                   size: 22,
                 ),
@@ -483,8 +490,7 @@ class _TrackRowTileState extends State<TrackRowTile> with SingleTickerProviderSt
   }
 }
 
-class _DownloadStatusButton extends StatelessWidget {
-  final OfflineTrackDownload? download;
+class _DownloadActionButton extends StatelessWidget {
   final OfflineDownloadStatus? status;
   final VoidCallback? onDownload;
   final VoidCallback? onRetryDownload;
@@ -492,144 +498,64 @@ class _DownloadStatusButton extends StatelessWidget {
   final VoidCallback? onRemoveDownload;
   final bool isCompact;
 
-  const _DownloadStatusButton({
-    required this.download,
-    this.status,
+  const _DownloadActionButton({
+    required this.status,
     required this.onDownload,
-    this.onRetryDownload,
-    this.onContinueDownload,
+    required this.onRetryDownload,
+    required this.onContinueDownload,
     required this.onRemoveDownload,
     required this.isCompact,
   });
 
-  OfflineDownloadStatus? get effectiveStatus => status ?? download?.status;
-
-  bool get isVisible => effectiveStatus == OfflineDownloadStatus.downloaded
-      ? onRemoveDownload != null
-      : onDownload != null || onRetryDownload != null || onContinueDownload != null || effectiveStatus != null;
-
-  VoidCallback? get action => switch (effectiveStatus) {
+  VoidCallback? get action => switch (status) {
     OfflineDownloadStatus.downloaded => onRemoveDownload,
-    OfflineDownloadStatus.queued ||
-    OfflineDownloadStatus.preparing ||
-    OfflineDownloadStatus.downloading ||
-    OfflineDownloadStatus.validating ||
-    OfflineDownloadStatus.removing => null,
     OfflineDownloadStatus.paused => onContinueDownload ?? onDownload,
     OfflineDownloadStatus.failed ||
     OfflineDownloadStatus.corrupt ||
     OfflineDownloadStatus.canceled => onRetryDownload ?? onDownload,
     null => onDownload,
+    _ => null,
   };
 
-  String get tooltip => switch (effectiveStatus) {
-    OfflineDownloadStatus.removing => 'Removing download',
-    OfflineDownloadStatus.downloaded => onRemoveDownload == null ? 'Downloaded' : 'Remove download',
-    OfflineDownloadStatus.downloading => 'Downloading',
-    OfflineDownloadStatus.validating => 'Validating download',
-    OfflineDownloadStatus.preparing => 'Preparing download',
-    OfflineDownloadStatus.queued => 'Queued download',
-    OfflineDownloadStatus.failed || OfflineDownloadStatus.corrupt || OfflineDownloadStatus.canceled => 'Retry download',
+  String get _label => switch (status) {
+    OfflineDownloadStatus.downloaded => 'Remove download',
     OfflineDownloadStatus.paused => 'Continue download',
-    null => 'Download',
+    OfflineDownloadStatus.failed || OfflineDownloadStatus.corrupt || OfflineDownloadStatus.canceled => 'Retry download',
+    _ => 'Download',
   };
 
-  IconData get icon => switch (effectiveStatus) {
-    OfflineDownloadStatus.downloaded => onRemoveDownload == null ? PhonoliteIcons.circleCheck : PhonoliteIcons.trash2,
-    OfflineDownloadStatus.removing => PhonoliteIcons.trash2,
-    OfflineDownloadStatus.queued => PhonoliteIcons.clock,
-    OfflineDownloadStatus.preparing ||
-    OfflineDownloadStatus.downloading ||
-    OfflineDownloadStatus.validating ||
-    OfflineDownloadStatus.failed ||
-    OfflineDownloadStatus.corrupt ||
-    OfflineDownloadStatus.canceled ||
-    null => PhonoliteIcons.download,
+  IconData? get _icon => switch (status) {
+    OfflineDownloadStatus.downloaded => PhonoliteIcons.trash2,
     OfflineDownloadStatus.paused => PhonoliteIcons.play,
+    OfflineDownloadStatus.failed || OfflineDownloadStatus.corrupt || OfflineDownloadStatus.canceled => null,
+    _ => PhonoliteIcons.download,
   };
 
-  bool get showsReload =>
-      effectiveStatus == OfflineDownloadStatus.preparing ||
-      effectiveStatus == OfflineDownloadStatus.failed ||
-      effectiveStatus == OfflineDownloadStatus.corrupt ||
-      effectiveStatus == OfflineDownloadStatus.canceled;
+  TechButtonVariant get _variant =>
+      status == OfflineDownloadStatus.downloaded ? TechButtonVariant.danger : TechButtonVariant.standard;
 
   ObsidianMenuAction get menuAction => ObsidianMenuAction(
-    label: tooltip,
-    icon: showsReload ? null : icon,
-    iconWidget: showsReload ? const ReloadIcon() : null,
-    variant: download?.isDownloaded == true && onRemoveDownload != null
-        ? TechButtonVariant.danger
-        : TechButtonVariant.standard,
+    label: _label,
+    icon: _icon,
+    iconWidget: _icon == null ? const ReloadIcon() : null,
+    variant: _variant,
     onTap: action,
   );
 
-  Widget _statusIndicator({
-    required double iconSize,
-    required Color color,
-    required double? progress,
-    required bool showProgressRing,
-    required bool showReload,
-  }) {
-    if (showProgressRing) {
-      return SizedBox(
-        width: iconSize,
-        height: iconSize,
-        child: CircularProgressIndicator(
-          value: progress,
-          strokeWidth: 2,
-          color: ObsidianPalette.gold,
-          backgroundColor: ObsidianPalette.border.withValues(alpha: 0.4),
-        ),
-      );
-    }
-
-    if (showReload) {
-      return IconTheme.merge(
-        data: IconThemeData(color: color, size: iconSize),
-        child: const ReloadIcon(),
-      );
-    }
-
-    return Icon(icon, color: color, size: iconSize);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final status = effectiveStatus;
-    final iconSize = isCompact ? 18.0 : 22.0;
-    final downloading = status == OfflineDownloadStatus.downloading;
-    final downloaded = status == OfflineDownloadStatus.downloaded;
-    final failed = status == OfflineDownloadStatus.failed;
-    final Color color;
-
-    if (downloaded) {
-      color = onRemoveDownload == null ? ObsidianPalette.gold : Theme.of(context).colorScheme.error;
-    } else {
-      color = failed ? Theme.of(context).colorScheme.error : ObsidianPalette.textMuted;
-    }
-
-    final progress = download?.progress;
-    final showProgressRing = downloading;
-    final onTap = action;
-
     return Tooltip(
-      message: tooltip,
-      child: ObsidianTapTarget(
-        onTap: onTap,
-        semanticLabel: tooltip,
-        child: SizedBox(
-          width: isCompact ? 44 : _trackActionButtonExtent,
-          height: isCompact ? 44 : _trackActionButtonExtent,
-          child: Center(
-            child: _statusIndicator(
-              iconSize: iconSize,
-              color: color,
-              progress: progress,
-              showProgressRing: showProgressRing,
-              showReload: showsReload,
-            ),
-          ),
+      message: _label,
+      excludeFromSemantics: true,
+      child: SizedBox.square(
+        dimension: isCompact ? 44 : _trackActionButtonExtent,
+        child: ObsidianHudIconButton(
+          semanticLabel: _label,
+          icon: _icon,
+          iconWidget: _icon == null ? const ReloadIcon() : null,
+          variant: _variant,
+          size: isCompact ? 18 : 22,
+          onPressed: action,
         ),
       ),
     );

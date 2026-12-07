@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:phonolite_app/application/controllers/settings/display_settings_controller.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_divider.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_toggle.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/playlist_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
@@ -50,7 +51,7 @@ class DisplaySettingsSection extends BaseSection {
     ),
     const SettingsDivider(),
     _sourceOrderToggle(
-      icon: const Icon(PhonoliteIcons.heart),
+      icon: const PhonoliteIcon(PhonoliteIcons.heart),
       page: 'Likes',
       localFirst: controller.settings.likesLocalFirst,
       settingKey: 'display-likes-local-first',

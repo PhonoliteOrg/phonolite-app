@@ -11,8 +11,10 @@ import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_overflow
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button_variant.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/edit_icon.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/responsive_breakpoints.dart';
+import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
 
 class OfflineStorageSection extends StatelessWidget {
   final OfflineStorageLocations? locations;
@@ -67,7 +69,7 @@ class OfflineStorageSection extends StatelessWidget {
     if (isCompactListWidth(context)) {
       return SettingsIconAction(
         tooltip: 'Full reset',
-        icon: PhonoliteIcons.trash,
+        icon: PhonoliteIcons.trash2,
         variant: TechButtonVariant.danger,
         onPressed: onTap,
       );
@@ -75,7 +77,7 @@ class OfflineStorageSection extends StatelessWidget {
 
     return TechButton(
       label: 'Full reset',
-      icon: PhonoliteIcons.trash,
+      icon: PhonoliteIcons.trash2,
       variant: TechButtonVariant.danger,
       density: TechButtonDensity.compact,
       trailingIconWidth: SettingsTrailing.slotWidth,
@@ -97,7 +99,7 @@ class OfflineStorageSection extends StatelessWidget {
         if (!hideStoragePaths) ...[
           buildSettingsRow(
             context,
-            leading: const Icon(PhonoliteIcons.database),
+            leading: const PhonoliteIcon(PhonoliteIcons.database),
             title: 'Metadata database',
             subtitle: settingsSubtitle(locations, metadata: true),
             trailing: SettingsStorageActions(
@@ -109,7 +111,7 @@ class OfflineStorageSection extends StatelessWidget {
           const SettingsDivider(),
           buildSettingsRow(
             context,
-            leading: const Icon(PhonoliteIcons.folder),
+            leading: const PhonoliteIcon(PhonoliteIcons.folder),
             title: 'Downloaded audio',
             subtitle: settingsSubtitle(locations, metadata: false),
             trailing: SettingsStorageActions(
@@ -121,7 +123,7 @@ class OfflineStorageSection extends StatelessWidget {
           const SettingsDivider(),
           buildSettingsRow(
             context,
-            leading: const Icon(PhonoliteIcons.receiptText),
+            leading: const PhonoliteIcon(PhonoliteIcons.receiptText),
             title: 'Logs storage',
             subtitle: settingsDirectorySubtitle(logsLocation?.directory, isDefault: logsLocation?.isDefault ?? true),
             trailing: SettingsStorageActions(onChange: onChangeLogs, onReset: onResetLogs, onOpen: onOpenLogs),
@@ -130,10 +132,10 @@ class OfflineStorageSection extends StatelessWidget {
         ],
         buildSettingsRow(
           context,
-          leading: Icon(PhonoliteIcons.trash, color: theme.colorScheme.error),
+          leading: const PhonoliteIcon(PhonoliteIcons.trash2, color: ObsidianPalette.danger),
           title: 'Reset local data',
           subtitle: 'Delete local tracks, artwork, metadata, local databases, and logs',
-          titleColor: theme.colorScheme.error,
+          titleColor: ObsidianPalette.danger,
           trailing: settingsResetAction(context, onTap: onResetOfflineData),
         ),
       ],

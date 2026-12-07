@@ -5,6 +5,7 @@ import 'package:phonolite_app/ui/controller_binding.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_divider.dart';
 import 'package:phonolite_app/ui/features/settings/widgets/settings_trailing.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_switch.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/stats_icon.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/hover_row.dart';
@@ -105,7 +106,8 @@ class SettingsListeningStatisticsSettingState extends State<ListeningStatisticsS
     final compact = isCompactListWidth(context);
     final theme = Theme.of(context);
     final enabled = !_feature.saving && !_feature.resetting;
-    final color = enabled ? theme.colorScheme.error : ObsidianPalette.textMuted;
+    final color = enabled ? ObsidianPalette.danger : ObsidianPalette.textMuted;
+    final iconSize = compact ? 20.0 : 24.0;
 
     return Semantics(
       button: true,
@@ -122,7 +124,7 @@ class SettingsListeningStatisticsSettingState extends State<ListeningStatisticsS
               width: compact ? 28 : 32,
               child: IconTheme.merge(
                 data: const IconThemeData(color: ObsidianPalette.textMuted),
-                child: StatsIcon.deviceReset(size: compact ? 20 : 24),
+                child: widget.serverConnected ? StatsIcon(size: iconSize) : StatsIcon.deviceReset(size: iconSize),
               ),
             ),
             SizedBox(width: compact ? 8 : 12),
@@ -152,7 +154,7 @@ class SettingsListeningStatisticsSettingState extends State<ListeningStatisticsS
               ),
             ),
             SettingsTrailing(
-              child: Icon(PhonoliteIcons.trash2, size: compact ? 22 : 24, color: color),
+              child: PhonoliteIcon(PhonoliteIcons.trash2, size: compact ? 22 : 24, color: color),
             ),
           ],
         ),

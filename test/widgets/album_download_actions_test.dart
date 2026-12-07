@@ -14,6 +14,8 @@ import 'package:phonolite_app/infrastructure/server/server_connection.dart';
 import 'package:phonolite_app/pages/library/album_detail_screen.dart';
 import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/tech_button.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/reload_icon.dart';
 
 import '../support/offline_library_test_helpers.dart';
 import '../support/widget_test_helpers.dart';
@@ -33,12 +35,12 @@ void main() {
         await _pump(tester, controller, width: width);
         _expectAction(tester, 'Download Missing', enabled: true);
 
-        for (final (status, label) in [
-          (OfflineDownloadStatus.queued, 'Queued'),
-          (OfflineDownloadStatus.preparing, 'Preparing'),
-          (OfflineDownloadStatus.paused, 'Paused'),
-          (OfflineDownloadStatus.failed, 'Retry Downloads'),
-          (OfflineDownloadStatus.corrupt, 'Retry Downloads'),
+        for (final (status, label, glyph) in [
+          (OfflineDownloadStatus.queued, 'Queued', PhonoliteIcons.clock),
+          (OfflineDownloadStatus.preparing, 'Preparing', PhonoliteIcons.hourglass),
+          (OfflineDownloadStatus.paused, 'Paused', PhonoliteIcons.circlePause),
+          (OfflineDownloadStatus.failed, 'Retry Downloads', null),
+          (OfflineDownloadStatus.corrupt, 'Retry Downloads', null),
         ]) {
           controller.publish(jobs: [_job(status)]);
           await _pumpUpdates(tester);
@@ -48,6 +50,8 @@ void main() {
             label,
             enabled: status == OfflineDownloadStatus.failed || status == OfflineDownloadStatus.corrupt,
           );
+          final artwork = glyph == null ? find.byType(ReloadIcon) : find.byIcon(glyph);
+          expect(find.descendant(of: _action(label), matching: artwork), findsOneWidget);
           expect(controller.downloads, hasLength(1), reason: 'The pending track has not been materialized.');
         }
 
@@ -64,6 +68,10 @@ void main() {
         controller.publish(downloads: [_download(0), _download(1)]);
         await _pumpUpdates(tester);
         _expectAction(tester, 'Downloaded', enabled: false);
+        expect(
+          find.descendant(of: _action('Downloaded'), matching: find.byIcon(PhonoliteIcons.circleCheck)),
+          findsOneWidget,
+        );
         expect(controller.requests, 0);
         expect(tester.takeException(), isNull);
       } finally {

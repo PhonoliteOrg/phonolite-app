@@ -9,7 +9,7 @@ import 'package:phonolite_app/data/models/library/track.dart';
 import 'package:phonolite_app/infrastructure/server/server_connection.dart';
 import 'package:phonolite_app/ui/app_scope.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/now_playing_bar.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/interaction/hover_row.dart';
 import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_alert_dialog.dart';
 import 'package:phonolite_app/ui/shared/music/local_server_toggle.dart';
@@ -219,7 +219,9 @@ ActionScope _otherScope(ActionScope scope) =>
     scope == ActionScope.local ? ActionScope.server : ActionScope.local;
 
 Future<void> _open(WidgetTester tester) async {
-  await tester.tap(find.byIcon(PhonoliteIcons.shuffle));
+  await tester.tap(
+    find.byWidgetPredicate((widget) => widget is ObsidianHudIconButton && widget.semanticLabel.startsWith('Shuffle')),
+  );
   await tester.pumpAndSettle();
 }
 

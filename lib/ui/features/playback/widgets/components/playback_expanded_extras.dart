@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:phonolite_app/application/app/app_controller.dart';
-import 'package:phonolite_app/ui/features/playback/widgets/components/playback_shuffle_labels.dart';
+import 'package:phonolite_app/ui/features/playback/widgets/components/playback_mode_button.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_stream_labels.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_quality_badge.dart';
@@ -47,15 +47,7 @@ class PlaybackExpandedExtras extends StatelessWidget {
 
     final userActionsEnabled = trackAvailable;
     final actions = <Widget>[
-      if (usesTouchTargets)
-        ObsidianHudIconButton(
-          semanticLabel: playbackShuffleButtonLabel(state.shuffleMode),
-          icon: PhonoliteIcons.shuffle,
-          isActive: state.shuffleMode != ShuffleMode.off,
-          toggled: state.shuffleMode != ShuffleMode.off,
-          onPressed: onShuffle,
-          size: actionSize,
-        ),
+      if (usesTouchTargets) PlaybackModeButton.shuffle(mode: state.shuffleMode, onPressed: onShuffle, size: actionSize),
       ObsidianHudIconButton(
         semanticLabel: 'Add to playlist',
         iconWidget: const PlaylistAddIcon(),

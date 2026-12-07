@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:phonolite_app/application/app/app_controller.dart';
 import 'package:phonolite_app/application/controllers/playback/playback_controls_controller.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_play_button.dart';
-import 'package:phonolite_app/ui/features/playback/widgets/components/playback_repeat_label.dart';
-import 'package:phonolite_app/ui/features/playback/widgets/components/playback_shuffle_labels.dart';
+import 'package:phonolite_app/ui/features/playback/widgets/components/playback_mode_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/obsidian_hud_icon_button.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 import 'package:phonolite_app/ui/shared/design_system/layout/obsidian_scale.dart';
@@ -35,15 +34,17 @@ class PlaybackExpandedControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final usesTouchTargets = ObsidianModalScope.usesTouchTargets(context);
+    final iconSize = usesTouchTargets ? 24.0 : s(32);
 
     final transportEnabled = PlaybackControlsController.transportControlsEnabled(state);
     final playEnabled = transportEnabled && !state.isLoading;
 
-    if (ObsidianModalScope.usesTouchTargets(context)) {
+    if (usesTouchTargets) {
       final previous = ObsidianHudIconButton(
         semanticLabel: 'Previous track',
         icon: PhonoliteIcons.skipBack,
-        size: 24,
+        size: iconSize,
         onPressed: transportEnabled ? onPrev : null,
       );
       final play = PlaybackHudPlayButton(
@@ -55,44 +56,32 @@ class PlaybackExpandedControls extends StatelessWidget {
       final next = ObsidianHudIconButton(
         semanticLabel: 'Next track',
         icon: PhonoliteIcons.skipForward,
-        size: 24,
+        size: iconSize,
         onPressed: transportEnabled ? onNext : null,
       );
       final stop = ObsidianHudIconButton(
         semanticLabel: 'Stop',
         icon: PhonoliteIcons.square,
-        size: 22,
+        size: iconSize,
         onPressed: transportEnabled ? onStop : null,
       );
-      final repeat = ObsidianHudIconButton(
-        semanticLabel: playbackRepeatButtonLabel(state.repeatMode),
-        icon: PhonoliteIcons.repeat,
-        size: 22,
-        isActive: state.repeatMode == PlaybackRepeatMode.one,
-        toggled: state.repeatMode == PlaybackRepeatMode.one,
-        onPressed: onRepeat,
-      );
+      final repeat = PlaybackModeButton.repeat(mode: state.repeatMode, size: iconSize, onPressed: onRepeat);
 
       return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [previous, repeat, play, stop, next]);
     }
 
+    final controlGap = s(18);
     final leftRow = Row(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        ObsidianHudIconButton(
-          semanticLabel: playbackShuffleButtonLabel(state.shuffleMode),
-          icon: PhonoliteIcons.shuffle,
-          isActive: state.shuffleMode != ShuffleMode.off,
-          toggled: state.shuffleMode != ShuffleMode.off,
-          onPressed: onShuffle,
-          size: s(32),
-        ),
-        SizedBox(width: s(18)),
+        PlaybackModeButton.shuffle(mode: state.shuffleMode, onPressed: onShuffle, size: iconSize),
+        SizedBox(width: controlGap),
         ObsidianHudIconButton(
           semanticLabel: 'Previous track',
           icon: PhonoliteIcons.skipBack,
           onPressed: transportEnabled ? onPrev : null,
-          size: s(38),
+          size: iconSize,
         ),
       ],
     );
@@ -104,27 +93,22 @@ class PlaybackExpandedControls extends StatelessWidget {
           semanticLabel: 'Next track',
           icon: PhonoliteIcons.skipForward,
           onPressed: transportEnabled ? onNext : null,
-          size: s(38),
+          size: iconSize,
         ),
-        SizedBox(width: s(18)),
+        SizedBox(width: controlGap),
         ObsidianHudIconButton(
           semanticLabel: 'Stop',
           icon: PhonoliteIcons.square,
           onPressed: transportEnabled ? onStop : null,
-          size: s(38),
+          size: iconSize,
         ),
-        SizedBox(width: s(18)),
-        ObsidianHudIconButton(
-          semanticLabel: playbackRepeatButtonLabel(state.repeatMode),
-          icon: PhonoliteIcons.repeat,
-          isActive: state.repeatMode == PlaybackRepeatMode.one,
-          toggled: state.repeatMode == PlaybackRepeatMode.one,
-          onPressed: onRepeat,
-          size: s(32),
-        ),
+        SizedBox(width: controlGap),
+        PlaybackModeButton.repeat(mode: state.repeatMode, onPressed: onRepeat, size: iconSize),
       ],
     );
 
+    // Give the two sides the same natural width so FittedBox scales the outlines equally.
+    final naturalSideWidth = 3 * (iconSize + ObsidianHudIconButton.iconPadding.horizontal) + 2 * controlGap;
     return SizedBox(
       height: s(96),
       child: LayoutBuilder(
@@ -143,7 +127,11 @@ class PlaybackExpandedControls extends StatelessWidget {
                 width: sideWidth,
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: leftRow),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(width: naturalSideWidth, child: leftRow),
+                  ),
                 ),
               ),
               SizedBox(width: gap),
@@ -158,7 +146,11 @@ class PlaybackExpandedControls extends StatelessWidget {
                 width: sideWidth,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: rightRow),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(width: naturalSideWidth, child: rightRow),
+                  ),
                 ),
               ),
             ],
