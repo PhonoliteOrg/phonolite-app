@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:phonolite_app/ui/navigation/obsidian_cupertino_page_transitions.dart';
 import 'package:phonolite_app/ui/navigation/obsidian_page_transitions.dart';
+import 'package:phonolite_app/ui/shared/design_system/controls/contained_thumb_slider_track_shape.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/color_opacity.dart';
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
 
@@ -187,6 +188,7 @@ class ObsidianTheme {
       ),
       sliderTheme: base.sliderTheme.copyWith(
         mouseCursor: WidgetStateMouseCursor.clickable,
+        trackShape: const ContainedThumbSliderTrackShape(),
         activeTrackColor: ObsidianPalette.gold,
         inactiveTrackColor: ObsidianPalette.textMuted.withByteOpacity(0.2),
         secondaryActiveTrackColor: ObsidianPalette.goldSoft,
