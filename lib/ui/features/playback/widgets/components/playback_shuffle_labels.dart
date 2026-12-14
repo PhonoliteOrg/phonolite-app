@@ -16,6 +16,8 @@ String playbackShuffleLabel(ShuffleMode mode) {
       return 'Custom';
     case ShuffleMode.liked:
       return 'Liked';
+    case ShuffleMode.vibe:
+      return 'VIBE';
   }
 }
 

@@ -1,1 +1,1 @@
-enum ShuffleMode { off, all, artist, album, custom, liked, currentPlaylist }
+enum ShuffleMode { off, all, artist, album, custom, liked, currentPlaylist, vibe }

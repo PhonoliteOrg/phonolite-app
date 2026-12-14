@@ -16,6 +16,9 @@ class ServerCapabilities {
   final bool sessionManagement;
   final bool catalogueEvents;
 
+  /// The server offers VIBE shuffle sessions: an administrator has VIBE turned on.
+  final bool vibeShuffle;
+
   ServerCapabilities({
     required this.downloadJobsV2,
     this.downloadProfiles = const ['original'],
@@ -33,6 +36,7 @@ class ServerCapabilities {
     this.playbackPresence = false,
     this.sessionManagement = false,
     this.catalogueEvents = false,
+    this.vibeShuffle = false,
   });
 
   factory ServerCapabilities.fromJson(Map<String, dynamic> json) {
@@ -55,6 +59,7 @@ class ServerCapabilities {
       playbackPresence: _capabilityEnabled(json['playback_presence']),
       sessionManagement: _capabilityEnabled(json['session_management']),
       catalogueEvents: _capabilityEnabled(json['catalogue_events']),
+      vibeShuffle: _capabilityEnabled(json['vibe_shuffle']),
     );
   }
 

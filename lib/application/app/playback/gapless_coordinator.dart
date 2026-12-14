@@ -266,11 +266,20 @@ class _GaplessCoordinator {
     ServerShuffleReservation? reservation;
     ServerShuffleDeck? replacementDeck;
     List<Track>? replacementQueue;
+    _VibeSuccessor? vibe;
     final deck = after?.replacementDeck ?? after?.deck ?? shuffle._serverDeck;
     final queue = after?.replacementQueue ?? _host._playQueue;
 
     if (state.repeatMode == PlaybackRepeatMode.one) {
       track = current;
+    } else if (state.shuffleMode == ShuffleMode.vibe && state.shuffleScope == ActionScope.server) {
+      // VIBE prepares only a song that needs no server answer, so it never looks past the next song.
+      vibe = after == null ? _host._vibeCoordinator.successor() : null;
+      if (vibe == null) {
+        return null;
+      }
+
+      track = vibe.track;
     } else if (state.shuffleMode != ShuffleMode.off && state.shuffleScope == ActionScope.server) {
       if (deck == null) {
         return null;
@@ -359,6 +368,7 @@ class _GaplessCoordinator {
       reservation: reservation,
       replacementDeck: replacementDeck,
       replacementQueue: replacementQueue,
+      vibe: vibe,
     );
     if (local && (filePath == null || !File(filePath).existsSync())) {
       _releaseReservation(candidate);
@@ -431,7 +441,10 @@ class _GaplessCoordinator {
       candidate.revision == _revision &&
       candidate.sourceSession == _host.connection.sessionRevision &&
       candidate.fromTrackId == _host._playbackState.track?.id &&
-      (candidate.deck == null || identical(candidate.deck, _host._shuffleCoordinator._serverDeck));
+      (candidate.deck == null || identical(candidate.deck, _host._shuffleCoordinator._serverDeck)) &&
+      (candidate.vibe == null ||
+          (identical(candidate.vibe!.deck, _host._vibeCoordinator.deck) &&
+              candidate.vibe!.deck.revision == candidate.vibe!.revision));
 
   void preparationFailed(int id) {
     final tail = _lookahead;
@@ -502,7 +515,10 @@ class _GaplessCoordinator {
       }
     }
 
-    if (candidate.deck != null || replacement != null) {
+    final vibe = candidate.vibe;
+    if (vibe != null) {
+      _host._vibeCoordinator.advancedGaplessly(vibe.deck, vibe.move);
+    } else if (candidate.deck != null || replacement != null) {
       shuffle._applyServerShuffleWindow(replacement ?? candidate.deck!);
     } else {
       if (candidate.replacementQueue != null) {
@@ -541,6 +557,10 @@ class _GaplessCoordinator {
       isLocalPlayback: candidate.filePath != null,
       streamConnected: candidate.filePath == null,
     );
+    if (candidate.track.id == candidate.fromTrackId) {
+      _host._vibeCoordinator.repeated(candidate.track.id);
+    }
+
     _host._accountServices.reportStartedTrack();
     _host._resumeCoordinator.changed();
     _host._resumeCoordinator.progress(force: true);
@@ -580,6 +600,7 @@ class _GaplessCandidate {
   final ServerShuffleReservation? reservation;
   final ServerShuffleDeck? replacementDeck;
   final List<Track>? replacementQueue;
+  final _VibeSuccessor? vibe;
 
   _GaplessCandidate({
     required this.id,
@@ -595,5 +616,6 @@ class _GaplessCandidate {
     this.reservation,
     this.replacementDeck,
     this.replacementQueue,
+    this.vibe,
   });
 }

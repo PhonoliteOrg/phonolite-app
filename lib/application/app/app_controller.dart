@@ -22,6 +22,7 @@ import 'package:phonolite_app/application/listening_stats/listening_stats_sync.d
 import 'package:phonolite_app/application/playback/now_playing_artwork.dart';
 import 'package:phonolite_app/application/playback/playback_presence_reporter.dart';
 import 'package:phonolite_app/application/playback/server_shuffle_deck.dart';
+import 'package:phonolite_app/application/playback/vibe_shuffle_deck.dart';
 import 'package:phonolite_app/application/workflows/debounced_action.dart';
 import 'package:phonolite_app/application/workflows/request_generation.dart';
 import 'package:phonolite_app/data/structures/async/serial_action_queue.dart';
@@ -80,9 +81,11 @@ import 'package:phonolite_app/data/models/playback/shuffle_preset.dart';
 import 'package:phonolite_app/data/models/playback/vehicle_item.dart';
 import 'package:phonolite_app/data/models/playback/vehicle_request.dart';
 import 'package:phonolite_app/data/models/playback/vehicle_response.dart';
+import 'package:phonolite_app/data/models/playback/vibe_report.dart';
 import 'package:phonolite_app/data/models/preferences/offline_storage_locations.dart';
 import 'package:phonolite_app/data/models/server/revision_event.dart';
 import 'package:phonolite_app/data/models/server/server_capabilities.dart';
+import 'package:phonolite_app/data/models/server/vibe_picks.dart';
 import 'package:phonolite_app/data/projections/library/offline_album_group.dart';
 import 'package:phonolite_app/data/projections/library/offline_library_views.dart';
 import 'package:phonolite_app/data/repositories/library/artist_browse_repository.dart';
@@ -137,6 +140,7 @@ part 'playback/shuffle_context_resolution.dart';
 part 'playback/shuffle_coordinator.dart';
 part 'playback/shuffle_facade.dart';
 part 'playback/stream_recovery_coordinator.dart';
+part 'playback/vibe_coordinator.dart';
 part 'preferences/playback_preference_binding.dart';
 part 'session/local_network_permission_coordinator.dart';
 part 'session/server_availability_coordinator.dart';
@@ -205,6 +209,7 @@ class AppController
   late final _PlaybackTrackResolver _resolverCoordinator;
   @override
   late final _ShuffleCoordinator _shuffleCoordinator;
+  late final _VibeCoordinator _vibeCoordinator;
   @override
   late final _PlaybackQueue _queueCoordinator;
   @override
@@ -318,6 +323,7 @@ class AppController
     _vehicleCoordinator = _VehicleLibraryCoordinator(this);
     _resolverCoordinator = _PlaybackTrackResolver(this);
     _shuffleCoordinator = _ShuffleCoordinator(this);
+    _vibeCoordinator = _VibeCoordinator(this);
     _queueCoordinator = _PlaybackQueue(this);
     _localDataCoordinator = _LocalDataCoordinator(this);
     _diagnosticsCoordinator = _DiagnosticsCoordinator(this);
@@ -388,6 +394,9 @@ class AppController
   bool get shufflePresetsAvailable => _accountServices.presetsAvailable;
 
   bool get sessionManagementAvailable => _accountServices.sessionsAvailable;
+
+  /// Whether the signed-in server offers VIBE shuffle.
+  bool get vibeShuffleAvailable => _accountServices.vibeAvailable;
 
   Future<void> loadShufflePresets() => _accountServices.loadPresets();
 

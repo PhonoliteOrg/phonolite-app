@@ -40,6 +40,7 @@ class PlaybackControlsController {
   static bool shuffleCanStartWithoutTrack(ShuffleMode mode, ActionScope scope) {
     return switch (mode) {
       ShuffleMode.all || ShuffleMode.custom || ShuffleMode.liked => true,
+      ShuffleMode.vibe => scope == ActionScope.server,
       ShuffleMode.off || ShuffleMode.artist || ShuffleMode.album || ShuffleMode.currentPlaylist => false,
     };
   }
@@ -145,6 +146,7 @@ class PlaybackControlsController {
       ShuffleMode.custom => serverScope ? customEnabled : downloadedEnabled && customEnabled,
       ShuffleMode.liked => likedEnabled,
       ShuffleMode.currentPlaylist => currentPlaylistEnabled,
+      ShuffleMode.vibe => serverScope && controller.vibeShuffleAvailable,
     };
   }
 }

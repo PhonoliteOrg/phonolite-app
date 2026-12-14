@@ -29,7 +29,7 @@ Future<void> playbackShowShuffleModal(BuildContext context, {required ShuffleMod
     title: 'Shuffle',
     scrollable: true,
     contentBuilder: (_) {
-      const items = [
+      final items = [
         ShuffleMode.off,
         ShuffleMode.all,
         ShuffleMode.artist,
@@ -37,6 +37,8 @@ Future<void> playbackShowShuffleModal(BuildContext context, {required ShuffleMod
         ShuffleMode.currentPlaylist,
         ShuffleMode.custom,
         ShuffleMode.liked,
+        // Listed only when the server offers it; downloaded songs cannot play VIBE yet.
+        if (controller.vibeShuffleAvailable) ShuffleMode.vibe,
       ];
 
       return StatefulBuilder(

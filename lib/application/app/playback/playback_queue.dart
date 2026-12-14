@@ -153,7 +153,8 @@ class _PlaybackQueue {
         }
 
         if (_host._playbackState.shuffleMode != ShuffleMode.off &&
-            _host._playbackState.shuffleMode != ShuffleMode.liked) {
+            _host._playbackState.shuffleMode != ShuffleMode.liked &&
+            _host._playbackState.shuffleMode != ShuffleMode.vibe) {
           _host.updateShuffleMode(ShuffleMode.off, scope: ActionScope.server);
         }
       }
@@ -302,7 +303,8 @@ class _PlaybackQueue {
             return;
           }
 
-          if (_playQueue.isNotEmpty) {
+          // VIBE picks from the whole library, so its queue does not belong to the playlist.
+          if (_playQueue.isNotEmpty && _host._playbackState.shuffleMode != ShuffleMode.vibe) {
             _host._updatePlayback(
               queueSource: PlaybackQueueSource.playlist,
               queueSourcePlaylistId: playlistId,
@@ -381,7 +383,8 @@ class _PlaybackQueue {
       }
 
       if (_host._playbackState.shuffleMode != ShuffleMode.off &&
-          _host._playbackState.shuffleMode != ShuffleMode.liked) {
+          _host._playbackState.shuffleMode != ShuffleMode.liked &&
+          _host._playbackState.shuffleMode != ShuffleMode.vibe) {
         _host.updateShuffleMode(ShuffleMode.off, scope: ActionScope.server);
       }
 
@@ -493,6 +496,7 @@ class _PlaybackQueue {
 
         return _host._localLibrary.matchesCustomShuffle(track, artistIds: artistIds, genres: genres);
       case ShuffleMode.currentPlaylist:
+      case ShuffleMode.vibe:
       case ShuffleMode.off:
         return false;
     }
@@ -650,6 +654,8 @@ class _PlaybackQueue {
 
         return;
       }
+
+      _host._vibeCoordinator.repeated(track.id);
 
       Future<void> repeatFinishedTrack() async {
         if (_playQueue.isEmpty ||

@@ -58,6 +58,8 @@ class _AccountServicesCoordinator {
   bool get sessionsAvailable =>
       _session == _host.connection.sessionRevision && (_capabilities?.sessionManagement ?? false);
 
+  bool get vibeAvailable => _session == _host.connection.sessionRevision && (_capabilities?.vibeShuffle ?? false);
+
   void start(ServerCapabilities capabilities) {
     final session = _host.connection.sessionRevision;
 

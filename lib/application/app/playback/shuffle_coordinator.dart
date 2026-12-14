@@ -61,6 +61,14 @@ class _ShuffleCoordinator {
       return;
     }
 
+    if (_host._playbackState.shuffleMode == ShuffleMode.vibe &&
+        _host._playbackState.shuffleScope == ActionScope.server) {
+      // VIBE plays from its own session, starting from the tapped song.
+      await _host._vibeCoordinator.start(startTrackId: startTrackId, play: play);
+
+      return;
+    }
+
     _clearServerShuffleSession(cancelNavigation: !preserveNavigation);
     final request = _serverShuffleRequests.current;
     final revision = _host.connection.sessionRevision;
@@ -201,6 +209,7 @@ class _ShuffleCoordinator {
     }
 
     _serverShuffleRequests.advance();
+    _host._vibeCoordinator.clear();
     final deck = _serverDeck;
     final revision = _serverDeckSessionRevision;
     _serverDeck = null;
@@ -535,6 +544,10 @@ class _ShuffleCoordinator {
       return false;
     }
 
+    if (_host._playbackState.shuffleMode == ShuffleMode.vibe) {
+      return _host._vibeCoordinator.ensure(play: play);
+    }
+
     if (_serverDeck == null && _host._resumeCoordinator.hasDeferredNavigation) {
       await _host._resumeCoordinator.restoreDeferredDeck();
     }
@@ -758,6 +771,7 @@ class _ShuffleCoordinator {
     ShuffleMode.custom => 'custom',
     ShuffleMode.liked => 'liked',
     ShuffleMode.currentPlaylist => 'playlist',
+    ShuffleMode.vibe => throw StateError('VIBE shuffle plays from its own sessions'),
   };
 
   List<Track> _shuffleTracks(List<Track> tracks, {String? avoidTrackId}) {

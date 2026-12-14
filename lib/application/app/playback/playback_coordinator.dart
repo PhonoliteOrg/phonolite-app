@@ -48,6 +48,14 @@ class _PlaybackCoordinator {
         return;
       }
 
+      if (_playbackState.shuffleMode == ShuffleMode.vibe && _playbackState.shuffleScope == ActionScope.server) {
+        await _host._vibeCoordinator.next(finished: fromAutoAdvance);
+        // A server that turned VIBE off ends it; the queue that was playing then moves on.
+        if (_playbackState.shuffleMode == ShuffleMode.vibe) {
+          return;
+        }
+      }
+
       if (_playbackState.shuffleMode != ShuffleMode.off && _playbackState.shuffleScope == ActionScope.server) {
         await _host._shuffleCoordinator._navigateServerShuffle(1);
 
@@ -123,6 +131,12 @@ class _PlaybackCoordinator {
       }
 
       if (_host._resumeCoordinator.hasDeferredNavigation && !await _host._resumeCoordinator.prepareNavigation(-1)) {
+        return;
+      }
+
+      if (_playbackState.shuffleMode == ShuffleMode.vibe && _playbackState.shuffleScope == ActionScope.server) {
+        await _host._vibeCoordinator.previous();
+
         return;
       }
 
@@ -287,6 +301,17 @@ class _PlaybackCoordinator {
     }
 
     _host._resumeCoordinator.modeChanged();
+    if (mode == ShuffleMode.vibe && nextScope == ActionScope.server && _playbackState.track != null) {
+      // The session starts from the playing song now, so its first pick can be prepared for gapless playback.
+      unawaited(
+        _host._vibeCoordinator.ensure(play: false).catchError((Object error) {
+          _host._pushMessage('VIBE session start deferred: $error');
+
+          return false;
+        }),
+      );
+    }
+
     _host._gaplessCoordinator.prepare();
   }
 
@@ -591,6 +616,7 @@ class _PlaybackCoordinator {
       isLocalPlayback: isLocalPlayback,
     );
     _playbackController.add(_playbackState);
+    _host._vibeCoordinator.playbackChanged(_playbackState);
     _host._accountServices.reportPlaybackPresence();
 
     if (_playbackState.sourceScope != previousScope) {

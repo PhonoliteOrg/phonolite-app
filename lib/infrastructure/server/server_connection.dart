@@ -27,6 +27,7 @@ import 'package:phonolite_app/data/models/playback/account_playback_snapshot.dar
 import 'package:phonolite_app/data/models/playback/playback_resume_checkpoint.dart';
 import 'package:phonolite_app/data/models/playback/shuffle_preset.dart';
 import 'package:phonolite_app/data/models/playback/shuffle_preset_snapshot.dart';
+import 'package:phonolite_app/data/models/playback/vibe_report.dart';
 import 'package:phonolite_app/data/models/server/revision_event.dart';
 import 'package:phonolite_app/data/models/server/download_batch_manifest.dart';
 import 'package:phonolite_app/data/models/server/download_job_v2.dart';
@@ -37,6 +38,7 @@ import 'package:phonolite_app/data/models/server/server_reachability_probe.dart'
 import 'package:phonolite_app/data/models/server/server_ports_response.dart';
 import 'package:phonolite_app/data/models/server/shuffle_session_page.dart';
 import 'package:phonolite_app/data/models/server/track_download_stream.dart';
+import 'package:phonolite_app/data/models/server/vibe_picks.dart';
 import 'package:phonolite_app/data/structures/collections/server_collection_membership.dart';
 import 'package:phonolite_app/infrastructure/server/api/account_events_api.dart';
 import 'package:phonolite_app/infrastructure/server/api/account_playback_api.dart';
@@ -51,6 +53,7 @@ import 'package:phonolite_app/infrastructure/server/api/library_api.dart';
 import 'package:phonolite_app/infrastructure/server/api/listening_stats_api.dart';
 import 'package:phonolite_app/infrastructure/server/api/playback_api.dart';
 import 'package:phonolite_app/infrastructure/server/api/server_events_api.dart';
+import 'package:phonolite_app/infrastructure/server/api/vibe_api.dart';
 import 'package:phonolite_app/infrastructure/server/transport/api_transport.dart';
 
 export 'package:phonolite_app/data/models/server/playback_settings_response.dart';
@@ -85,6 +88,7 @@ class ServerConnection {
   late final AccountPlaybackApi _accountPlaybackApi = AccountPlaybackApi(_transport);
   late final SessionManagementApi _sessionManagementApi = SessionManagementApi(_transport);
   late final ShufflePresetsApi _shufflePresetsApi = ShufflePresetsApi(_transport);
+  late final VibeApi _vibeApi = VibeApi(_transport);
   final ServerCollectionMembership _collectionMembership = ServerCollectionMembership();
   int? _projectionSession;
 
@@ -260,6 +264,26 @@ class ServerConnection {
 
   Future<void> releaseShuffleSession(String sessionId, {required String clientId}) =>
       _playbackApi.releaseShuffleSession(sessionId, clientId: clientId);
+
+  Future<VibePicks> createVibeSession({required String clientId, String? startTrackId}) =>
+      _projectVibePicksRead(_vibeApi.createSession(clientId: clientId, startTrackId: startTrackId));
+
+  Future<VibePicks> reportVibeSong(
+    String sessionId, {
+    required String clientId,
+    required int step,
+    required VibeReport report,
+  }) => _projectVibePicksRead(_vibeApi.next(sessionId, clientId: clientId, step: step, report: report));
+
+  Future<VibePicks> restartVibeSession(
+    String sessionId, {
+    required String clientId,
+    required int step,
+    required String trackId,
+  }) => _projectVibePicksRead(_vibeApi.restart(sessionId, clientId: clientId, step: step, trackId: trackId));
+
+  Future<void> endVibeSession(String sessionId, {required String clientId}) =>
+      _vibeApi.endSession(sessionId, clientId: clientId);
 
   Future<StatsResponse> fetchStats({int? year, int? month}) => _listeningStatsApi.fetchStats(year: year, month: month);
 
@@ -544,6 +568,13 @@ class ServerConnection {
     final tracks = await pending;
 
     return revision == sessionRevision ? projectServerTracks(tracks) : tracks;
+  }
+
+  Future<VibePicks> _projectVibePicksRead(Future<VibePicks> pending) async {
+    final revision = sessionRevision;
+    final picks = await pending;
+
+    return revision == sessionRevision ? picks.withTracks(projectServerTrack) : picks;
   }
 
   Future<ShuffleSessionPage> _projectShufflePageRead(Future<ShuffleSessionPage> pending) async {

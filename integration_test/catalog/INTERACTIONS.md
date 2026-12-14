@@ -1,6 +1,6 @@
 # On-screen interaction inventory
 
-252 source-audited interaction patterns across 12 feature catalogs. 67 patterns have a device journey; that is implementation coverage, not proof that they ran on a phone.
+253 source-audited interaction patterns across 12 feature catalogs. 67 patterns have a device journey; that is implementation coverage, not proof that they ran on a phone.
 
 23 patterns also link to the separate opt-in playback-changing suite. Run it with `bash tools/ui_tests/run_player_controls.sh DEVICE_ID`; those actions do not run in the ordinary UI suite.
 
@@ -177,6 +177,7 @@ Sources: [lib/ui/features/playback/widgets/now_playing_bar.dart](../../lib/ui/fe
 | shuffle.playlist | Select Current Playlist | Apply playlist shuffle | Playlist queue | playback | Pending / prerequisite-specific |
 | shuffle.custom | Select Custom | Apply configured artist/genre shuffle | Configured selections | playback | Pending / prerequisite-specific |
 | shuffle.liked | Select Liked | Apply liked-track shuffle | Liked tracks | playback | Pending / prerequisite-specific |
+| shuffle.vibe | Select VIBE | Pick each next song from how earlier songs were played or skipped | Server scope on a server with VIBE on | playback | Pending / prerequisite-specific |
 | shuffle.close | Tap Close or dismiss | Keep current shuffle mode | Shuffle dialog | browse | player.shuffle_dialog |
 | quality.open | Tap stream-quality badge | Open Stream Quality | Server track | browse | Opt-in playback: audio.quality_low, Opt-in playback: audio.quality_medium, Opt-in playback: audio.quality_high, Opt-in playback: audio.quality_original |
 | quality.original | Select Original (source-preserving · QUIC) | Stream unchanged source bytes over QUIC | Quality dialog | preference | Opt-in playback: audio.quality_original |

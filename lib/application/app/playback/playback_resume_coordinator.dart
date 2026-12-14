@@ -341,7 +341,8 @@ class _PlaybackResumeCoordinator {
       _saveLocal();
       if (!_localAuthority && _supportsResume && _host._playbackState.track != null && _ownsAccountGeneration) {
         final deck = _host._shuffleCoordinator._serverDeck;
-        if (_host._playbackState.serverShuffleMode != ShuffleMode.off && deck == null) {
+        final mode = _host._playbackState.serverShuffleMode;
+        if (mode != ShuffleMode.off && mode != ShuffleMode.vibe && deck == null) {
           return;
         }
         _scheduleAccountWrite(start: false);
@@ -377,7 +378,10 @@ class _PlaybackResumeCoordinator {
     }
 
     final deck = _host._shuffleCoordinator._serverDeck;
-    final mode = state.shuffleModeFor(local ? ActionScope.local : ActionScope.server);
+    final selected = state.shuffleModeFor(local ? ActionScope.local : ActionScope.server);
+    // A VIBE session lives only on its server and device; the checkpoint keeps the song as a standalone one, which
+    // every app version reads. The device snapshot keeps VIBE selected.
+    final mode = selected == ShuffleMode.vibe ? ShuffleMode.off : selected;
     return PlaybackResumeCheckpoint(
       trackId: local ? (track.localId ?? track.id) : (track.serverTrackId ?? track.id),
       source: _source,

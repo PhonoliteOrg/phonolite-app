@@ -280,6 +280,14 @@
       "journeys": []
     },
     {
+      "id": "shuffle.vibe",
+      "action": "Select VIBE",
+      "expected": "Pick each next song from how earlier songs were played or skipped",
+      "availability": "Server scope on a server with VIBE on",
+      "risk": "playback",
+      "journeys": []
+    },
+    {
       "id": "shuffle.close",
       "action": "Tap Close or dismiss",
       "expected": "Keep current shuffle mode",

@@ -242,11 +242,14 @@ class _PlaybackResumeRestorer {
         artistIds: _host._customShuffleSettings.localArtistIds,
         genres: _host._customShuffleSettings.localGenres,
       ),
+      ShuffleMode.vibe => checkpoint.source,
     };
     final valid = switch (mode) {
       ShuffleMode.album => context.kind == 'album',
       ShuffleMode.artist => context.kind == 'artist',
       ShuffleMode.currentPlaylist => context.kind == 'playlist',
+      // Downloaded songs play VIBE only once the app runs the picker itself.
+      ShuffleMode.vibe => false,
       _ => true,
     };
     final effective = valid ? mode : ShuffleMode.off;
@@ -615,6 +618,10 @@ class _PlaybackResumeRestorer {
       'liked' => OfflineQueueSource.localLiked,
       _ => OfflineQueueSource.tracks,
     };
+    // Account checkpoints record VIBE as a standalone song, so a device that had VIBE selected keeps it; its session
+    // starts from the restored song.
+    final keepVibe =
+        !local && shuffleMode == ShuffleMode.off && _host._playbackState.serverShuffleMode == ShuffleMode.vibe;
     _host._setQueue(
       tracks,
       startTrackId: track.id,
@@ -635,7 +642,7 @@ class _PlaybackResumeRestorer {
       isLoading: false,
       isLocalPlayback: local,
       shuffleScope: local ? ActionScope.local : ActionScope.server,
-      shuffleMode: shuffleMode,
+      shuffleMode: keepVibe ? ShuffleMode.vibe : shuffleMode,
       position: Duration.zero,
       duration: Duration(milliseconds: track.durationMs),
       bufferRatio: 0,

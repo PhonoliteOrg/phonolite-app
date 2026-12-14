@@ -47,6 +47,8 @@ import 'package:phonolite_app/data/models/downloads/offline_track_metadata.dart'
 import 'package:phonolite_app/data/models/server/download_batch_manifest.dart';
 import 'package:phonolite_app/data/models/server/server_capabilities.dart';
 import 'package:phonolite_app/data/models/server/shuffle_session_page.dart';
+import 'package:phonolite_app/data/models/server/vibe_picks.dart';
+import 'package:phonolite_app/data/models/playback/vibe_report.dart';
 import 'package:phonolite_app/data/models/library/track_match.dart';
 import 'package:phonolite_app/data/models/collections/like_state.dart';
 import 'package:phonolite_app/data/models/playback/output_device.dart';
@@ -214,6 +216,140 @@ void main() {
     harness.audio.onGaplessTransition!(second.id);
     expect(harness.controller.playbackState.track?.id, 'c');
     expect(harness.audio.starts, hasLength(1));
+  });
+
+  group('VIBE shuffle', () {
+    Future<_Harness> startVibe(_VibeConnection connection) async {
+      final harness = _Harness(authenticated: true, connection: connection);
+      addTearDown(harness.controller.close);
+      await harness.startRemote();
+      await _resumeUntil(() => harness.audio.preparations.isNotEmpty);
+      harness.controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.server);
+      await _resumeUntil(() => connection.calls.isNotEmpty);
+      await _resumeUntil(() => harness.audio.preparations.last.track.id == connection.lastPick);
+      return harness;
+    }
+
+    test('starts from the playing song and plays its picks gaplessly, reporting songs that played through', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = await startVibe(connection);
+      expect(connection.calls, ['create:a']);
+      expect(harness.controller.vibeShuffleAvailable, isTrue);
+
+      final upcoming = harness.audio.preparations.last;
+      expect(upcoming.track.id, 'b');
+      harness.audio.onGaplessTransition!(upcoming.id);
+      expect(harness.controller.playbackState.track?.id, 'b');
+      await _resumeUntil(() => harness.audio.preparations.last.track.id == 'c');
+      expect(connection.calls, ['create:a'], reason: 'the starting song is never judged');
+
+      harness.audio.onGaplessTransition!(harness.audio.preparations.last.id);
+      expect(harness.controller.playbackState.track?.id, 'c');
+      await _resumeUntil(() => harness.audio.preparations.last.track.id == 'd');
+      expect(connection.calls, ['create:a', 'next:b:finished']);
+      expect(connection.reports.single.liked, isFalse);
+      expect(harness.audio.starts, hasLength(1));
+    });
+
+    test('a skip reports the time heard and plays a new pick; Previous replays without a report', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = await startVibe(connection);
+      await harness.controller.nextTrack();
+      harness.onStarted!();
+      await _resumeUntil(
+        () => harness.controller.playbackState.isPlaying && !harness.controller.playbackState.isLoading,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      await harness.controller.nextTrack();
+      await harness.controller.prevTrack();
+      await harness.controller.nextTrack();
+
+      expect(connection.calls, ['create:a', 'next:b:skipped']);
+      expect(connection.reports.single.heard, greaterThan(Duration.zero));
+      expect(connection.reports.single.heard, lessThan(const Duration(seconds: 4)));
+      expect(harness.audio.starts.map((start) => start.trackId), ['a', 'b', 'd', 'b', 'd']);
+    });
+
+    test('a tapped song keeps VIBE on and restarts the session from it', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = await startVibe(connection);
+
+      await harness.controller.queueAlbum('album', startTrackId: 'e');
+      await harness.controller.nextTrack();
+
+      expect(harness.controller.playbackState.shuffleMode, ShuffleMode.vibe);
+      expect(connection.calls, ['create:a', 'restart:e']);
+      expect(harness.audio.starts.map((start) => start.trackId), ['a', 'e', 'c']);
+    });
+
+    test('a song that played on repeat is reported as repeated', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = await startVibe(connection);
+      await harness.controller.nextTrack();
+      harness.onStarted!();
+      final prepared = harness.audio.preparations.length;
+      harness.controller.toggleRepeatMode();
+      await _resumeUntil(() => harness.audio.preparations.length > prepared);
+      harness.audio.onGaplessTransition!(harness.audio.preparations.last.id);
+      harness.controller.toggleRepeatMode();
+
+      await harness.controller.nextTrack();
+
+      expect(connection.calls, ['create:a', 'next:b:repeated']);
+    });
+
+    test('a session the server lost goes on from the song before a skip and keeps Previous', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = await startVibe(connection);
+      await harness.controller.nextTrack();
+      connection.dropNextReport = true;
+
+      await harness.controller.nextTrack();
+      await harness.controller.prevTrack();
+
+      expect(connection.calls, ['create:a', 'next:b:skipped', 'create:a']);
+      expect(harness.audio.starts.map((start) => start.trackId), ['a', 'b', 'c', 'b']);
+    });
+
+    test('VIBE turned off on the server turns shuffle off and leaves playback alone', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = _Harness(authenticated: true, connection: connection);
+      addTearDown(harness.controller.close);
+      await harness.startRemote();
+      connection.vibeEnabled = false;
+
+      harness.controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.server);
+      await _resumeUntil(() => harness.controller.playbackState.shuffleMode == ShuffleMode.off);
+
+      expect(connection.calls, ['create:a']);
+      expect(harness.controller.playbackState.track?.id, 'a');
+      expect(harness.audio.starts, hasLength(1));
+    });
+
+    test('Next still moves on when the server turned VIBE off during the session', () async {
+      final connection = _VibeConnection.catalogue();
+      final harness = await startVibe(connection);
+      await harness.controller.nextTrack();
+      connection.vibeEnabled = false;
+
+      await harness.controller.nextTrack();
+
+      expect(connection.calls, ['create:a', 'next:b:skipped', 'create:a']);
+      expect(harness.controller.playbackState.shuffleMode, ShuffleMode.off);
+      expect(harness.audio.starts, hasLength(3));
+    });
+
+    test('the account checkpoint keeps the song but not the VIBE session', () async {
+      final connection = _VibeConnection.catalogue();
+      await startVibe(connection);
+
+      await _resumeUntil(() => connection.saved.any((checkpoint) => checkpoint.source.kind == 'standalone'));
+
+      expect(connection.saved.map((checkpoint) => checkpoint.shuffleMode), everyElement(ShuffleMode.off));
+      expect(connection.saved.last.trackId, 'a');
+      expect(connection.saved.last.deckId, isNull);
+    });
   });
 
   test('repeat changes cancel one occurrence and stale transition acknowledgments are ignored', () async {
@@ -5736,6 +5872,110 @@ class _ResumeConnection extends _Connection {
       checkpoint: checkpoint,
     );
     return pendingSave ?? snapshot;
+  }
+}
+
+/// A VIBE server over a fixed catalogue: each pick is the first song not yet picked, and the song offered for when
+/// a pick plays through is the one after it. A skip passes over the offered song.
+class _VibeConnection extends _ResumeConnection {
+  _VibeConnection.catalogue() {
+    trackResponse = [for (final id in ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) offlineTestTrack(id: id)];
+  }
+
+  bool vibeEnabled = true;
+  bool dropNextReport = false;
+  final calls = <String>[];
+  final reports = <VibeReport>[];
+  final _picked = <String>{};
+  int _sessions = 0;
+  int _step = 0;
+  String? lastPick;
+  String? _preview;
+
+  String get _sessionId => 'vibe-$_sessions';
+
+  @override
+  Future<ServerCapabilities> fetchCapabilities() async => ServerCapabilities(
+    downloadJobsV2: false,
+    eventReplayV2: false,
+    metadataSnapshotsV2: false,
+    trackFileContractV2: false,
+    playbackResume: true,
+    vibeShuffle: vibeEnabled,
+  );
+
+  @override
+  Future<Track> fetchTrackById(String trackId) async => _track(trackId);
+
+  @override
+  Future<VibePicks> createVibeSession({required String clientId, String? startTrackId}) async {
+    calls.add('create:${startTrackId ?? '-'}');
+    if (!vibeEnabled) throw ApiException(409, 'VIBE is off');
+    _sessions++;
+    _step = 0;
+    if (startTrackId != null) _picked.add(startTrackId);
+    return _answer(_unpicked());
+  }
+
+  @override
+  Future<VibePicks> reportVibeSong(
+    String sessionId, {
+    required String clientId,
+    required int step,
+    required VibeReport report,
+  }) async {
+    calls.add('next:${report.trackId}:${report.outcome.wireName}');
+    reports.add(report);
+    if (!vibeEnabled) throw ApiException(409, 'VIBE is off');
+    if (dropNextReport) {
+      dropNextReport = false;
+      throw ApiException(404, 'VIBE session not found');
+    }
+
+    _expectCurrent(sessionId, step, report.trackId);
+    final preview = _preview;
+    return _answer(report.outcome == VibeOutcome.finished && preview != null ? preview : _unpicked(avoid: preview));
+  }
+
+  @override
+  Future<VibePicks> restartVibeSession(
+    String sessionId, {
+    required String clientId,
+    required int step,
+    required String trackId,
+  }) async {
+    calls.add('restart:$trackId');
+    _expectCurrent(sessionId, step, null);
+    _picked.add(trackId);
+    return _answer(_unpicked());
+  }
+
+  @override
+  Future<void> endVibeSession(String sessionId, {required String clientId}) async {}
+
+  void _expectCurrent(String sessionId, int step, String? trackId) {
+    if (sessionId != _sessionId || step != _step || (trackId != null && trackId != lastPick)) {
+      throw ApiException(409, 'stale VIBE request');
+    }
+  }
+
+  Track _track(String id) => trackResponse!.firstWhere((track) => track.id == id);
+
+  String _unpicked({String? avoid}) =>
+      trackResponse!.map((track) => track.id).firstWhere((id) => !_picked.contains(id) && id != avoid);
+
+  VibePicks _answer(String pick) {
+    _picked.add(pick);
+    lastPick = pick;
+    _preview = trackResponse!.map((track) => track.id).where((id) => !_picked.contains(id)).firstOrNull;
+    _step++;
+    final preview = _preview;
+    return VibePicks(
+      sessionId: _sessionId,
+      step: _step,
+      pick: _track(pick),
+      afterFinish: preview == null ? null : _track(preview),
+    );
   }
 }
 

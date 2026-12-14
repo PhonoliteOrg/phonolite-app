@@ -213,6 +213,31 @@ void main() {
       await tester.runAsync(controller.close);
     }
   });
+
+  testWidgets('VIBE is offered for server playback when the server has it on', (tester) async {
+    final controller = (await tester.runAsync(
+      () async => _Controller(ActionScope.server, vibe: true),
+    ))!;
+    try {
+      await _pump(tester, controller, 390, 1);
+      await _open(tester);
+      expect(_option(tester, 'VIBE').enabled, isTrue);
+      await _switchTo(tester, ActionScope.local);
+      expect(_option(tester, 'VIBE').enabled, isFalse);
+      await _switchTo(tester, ActionScope.server);
+      await _choose(tester, 'VIBE');
+      expect(controller.selections.last, (mode: ShuffleMode.vibe, scope: ActionScope.server));
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is ObsidianHudIconButton && widget.semanticLabel == 'Shuffle: VIBE',
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(controller.close);
+    }
+  });
 }
 
 ActionScope _otherScope(ActionScope scope) =>
@@ -312,7 +337,7 @@ final _track = Track(
 );
 
 class _Controller extends AppController {
-  _Controller(ActionScope scope, {this.authorized = true})
+  _Controller(ActionScope scope, {this.authorized = true, this.vibe = false})
     : super(
         connection: ServerConnection(baseUrl: 'http://unused.test/api'),
       ) {
@@ -330,6 +355,7 @@ class _Controller extends AppController {
   }
 
   final bool authorized;
+  final bool vibe;
   late PlaybackState state;
   final selections = <({ShuffleMode mode, ActionScope scope})>[];
   final _likes = StreamController<List<Track>>.broadcast();
@@ -341,6 +367,8 @@ class _Controller extends AppController {
   @override
   AuthState get authState =>
       AuthState(isAuthorized: authorized, baseUrl: connection.baseUrl);
+  @override
+  bool get vibeShuffleAvailable => vibe;
   @override
   List<Track> get offlineTracks => [_track];
   @override

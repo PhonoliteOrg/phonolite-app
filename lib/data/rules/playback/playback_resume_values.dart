@@ -53,6 +53,7 @@ abstract final class PlaybackResumeValues {
     'custom' => ShuffleMode.custom,
     'liked' => ShuffleMode.liked,
     'current_playlist' => ShuffleMode.currentPlaylist,
+    'vibe' => ShuffleMode.vibe,
     _ => throw const FormatException('Invalid playback shuffle mode'),
   };
 
