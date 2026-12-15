@@ -81,7 +81,7 @@ class ObsidianTheme {
         // Snack bars and tooltips keep their light-on-dark inversion of the surface pair.
         inverseSurface: ObsidianPalette.textPrimary,
         onInverseSurface: ObsidianPalette.obsidianElevated,
-        error: const Color(0xFFCF6679),
+        error: ObsidianPalette.danger,
         onError: Colors.black,
       );
 
