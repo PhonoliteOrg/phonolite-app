@@ -47,7 +47,15 @@ extension PlayerSteps on AppDriver {
 
   Future<void> toggleRepeat() async {
     await openPlayer();
-    await activate(_inPlayer(_hudIcon(PhonoliteIcons.repeat)));
+    // The button shows an image instead of the repeat glyph while repeat is on, so it is found by its label.
+    await activate(
+      _inPlayer(
+        find.byWidgetPredicate(
+          (widget) => widget is ObsidianHudIconButton && widget.semanticLabel.startsWith('Repeat'),
+          description: 'repeat button',
+        ),
+      ),
+    );
   }
 
   Future<void> openShuffleChoices() async {

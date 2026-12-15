@@ -88,7 +88,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Unlike'), findsOneWidget);
           final filledHeart = find.byWidgetPredicate(
-            (widget) => widget is SvgAssetIcon && widget.assetName == 'assets/icons/lucide/heart-filled.svg',
+            (widget) => widget is SvgAssetIcon && widget.assetName == 'assets/icons/phonolite/like-filled.svg',
           );
           expect(filledHeart, findsOneWidget);
           expect(IconTheme.of(tester.element(filledHeart)).color, ObsidianPalette.gold);
