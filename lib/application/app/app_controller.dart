@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:phonolite_vibe/phonolite_vibe.dart';
 
 import 'package:phonolite_app/data/repositories/shuffle_preferences.dart';
 import 'package:phonolite_app/data/repositories/preferences_coordinator.dart';
@@ -22,6 +23,7 @@ import 'package:phonolite_app/application/listening_stats/listening_stats_sync.d
 import 'package:phonolite_app/application/playback/now_playing_artwork.dart';
 import 'package:phonolite_app/application/playback/playback_presence_reporter.dart';
 import 'package:phonolite_app/application/playback/server_shuffle_deck.dart';
+import 'package:phonolite_app/application/playback/vibe_device_catalogue.dart';
 import 'package:phonolite_app/application/playback/vibe_shuffle_deck.dart';
 import 'package:phonolite_app/application/workflows/debounced_action.dart';
 import 'package:phonolite_app/application/workflows/request_generation.dart';
@@ -140,6 +142,7 @@ part 'playback/shuffle_context_resolution.dart';
 part 'playback/shuffle_coordinator.dart';
 part 'playback/shuffle_facade.dart';
 part 'playback/stream_recovery_coordinator.dart';
+part 'playback/vibe_backends.dart';
 part 'playback/vibe_coordinator.dart';
 part 'preferences/playback_preference_binding.dart';
 part 'session/local_network_permission_coordinator.dart';
@@ -287,6 +290,7 @@ class AppController
     ListeningStatsService? listeningStatsService,
     DownloadSettingsController? downloadSettings,
     DateTime Function()? playbackClock,
+    VibePickerStarter? vibePicker,
   }) : _playbackClock = playbackClock ?? DateTime.now,
        _listeningStats =
            listeningStatsService ?? ListeningStatsService(inMemory: Platform.environment.containsKey('FLUTTER_TEST')),
@@ -323,7 +327,7 @@ class AppController
     _vehicleCoordinator = _VehicleLibraryCoordinator(this);
     _resolverCoordinator = _PlaybackTrackResolver(this);
     _shuffleCoordinator = _ShuffleCoordinator(this);
-    _vibeCoordinator = _VibeCoordinator(this);
+    _vibeCoordinator = _VibeCoordinator(this, vibePicker ?? NativeVibePicker.start);
     _queueCoordinator = _PlaybackQueue(this);
     _localDataCoordinator = _LocalDataCoordinator(this);
     _diagnosticsCoordinator = _DiagnosticsCoordinator(this);
@@ -397,6 +401,12 @@ class AppController
 
   /// Whether the signed-in server offers VIBE shuffle.
   bool get vibeShuffleAvailable => _accountServices.vibeAvailable;
+
+  /// Whether enough downloaded songs had VIBE vectors for VIBE offline when last checked.
+  bool get localVibeShuffleAvailable => _vibeCoordinator.deviceReady;
+
+  /// Checks whether enough downloaded songs have VIBE vectors for VIBE offline.
+  Future<bool> refreshLocalVibeShuffle() => _vibeCoordinator.refreshDevice();
 
   Future<void> loadShufflePresets() => _accountServices.loadPresets();
 

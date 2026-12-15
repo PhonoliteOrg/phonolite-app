@@ -272,8 +272,8 @@ class _GaplessCoordinator {
 
     if (state.repeatMode == PlaybackRepeatMode.one) {
       track = current;
-    } else if (state.shuffleMode == ShuffleMode.vibe && state.shuffleScope == ActionScope.server) {
-      // VIBE prepares only a song that needs no server answer, so it never looks past the next song.
+    } else if (state.shuffleMode == ShuffleMode.vibe) {
+      // VIBE prepares only a song that needs no answer from its session, so it never looks past the next song.
       vibe = after == null ? _host._vibeCoordinator.successor() : null;
       if (vibe == null) {
         return null;

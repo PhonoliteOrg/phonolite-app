@@ -74,6 +74,7 @@ class _OfflineMetadataRepair {
     final sessionRevision = _host.connection.sessionRevision;
     final attemptedKeys = <String>{};
     final repairedKeys = <String>{};
+    final missingVectorsBefore = await _missingVectorsBefore();
 
     while (attemptedKeys.length < _OfflineDownloadActorCore._metadataRepairMaxPerRun &&
         _host._localDataCurrent(dataRevision) &&
@@ -86,6 +87,7 @@ class _OfflineMetadataRepair {
                   limit: remaining < _OfflineDownloadActorCore._metadataRepairBatchSize
                       ? remaining
                       : _OfflineDownloadActorCore._metadataRepairBatchSize,
+                  missingVectorsBefore: missingVectorsBefore,
                 ),
               ))
               .where(
@@ -115,6 +117,21 @@ class _OfflineMetadataRepair {
     }
 
     await _reloadAfterOfflineMetadataRepair(repairedKeys);
+  }
+
+  /// Tracks stored without VIBE vectors before the returned time are fetched again, since a server with VIBE may have
+  /// indexed them since they downloaded. Null when the server does not offer VIBE.
+  Future<DateTime?> _missingVectorsBefore() async {
+    try {
+      final capabilities = await _host.connection.fetchCapabilities();
+
+      return capabilities.vibeShuffle ? DateTime.now().subtract(_OfflineDownloadActorCore._missingVectorsRetry) : null;
+    } on Object catch (err) {
+      // Missing vectors wait for the next pass; the rest of the repair does not depend on the server's capabilities.
+      AppLogger.debug('Skipped the VIBE vector check of offline metadata: $err');
+
+      return null;
+    }
   }
 
   Future<void> _refreshOfflineMetadataWhere(bool Function(OfflineTrackDownload download) matches) async {

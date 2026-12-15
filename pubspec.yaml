@@ -24,6 +24,8 @@ dependencies:
     path: packages/phonolite_local_audio
   phonolite_quic:
     path: packages/phonolite_quic
+  phonolite_vibe:
+    path: packages/phonolite_vibe
   http: ^1.5.0
   characters: ^1.4.1
   xml: ^6.6.1

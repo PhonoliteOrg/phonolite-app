@@ -103,7 +103,55 @@ class _OfflineMetadataStore {
     );
   }
 
-  Future<List<OfflineMetadataRepairRequest>> readMetadataRepairRequests(String serverBaseUrl, {int limit = 32}) async {
+  /// The VIBE vectors of every downloaded track that has them, by local track ID. A track downloaded from more than
+  /// one server takes the vectors stored most recently.
+  Future<Map<String, OfflineVibeVectors>> readVibeVectors() async {
+    if (kIsWeb) {
+      return const {};
+    }
+
+    return await _host._withDatabase((db) {
+      final rows = db.select(
+        '''
+        SELECT s.local_track_id, f.vibe_model, f.vibe_vectors
+        FROM source_tracks s
+        JOIN offline_metadata_fragments f
+          ON f.server_base_url = s.server_base_url
+         AND f.server_track_id = s.server_track_id
+        WHERE s.status = ?
+          AND s.file_path IS NOT NULL
+          AND f.vibe_vectors IS NOT NULL
+        ORDER BY f.updated_at DESC
+      ''',
+        [OfflineDownloadStatus.downloaded.name],
+      );
+      final vectors = <String, OfflineVibeVectors>{};
+
+      for (final row in rows) {
+        final localTrackId = OfflineLibraryStorage._readString(row, 'local_track_id');
+        final bytes = row['vibe_vectors'];
+        final stored = OfflineVibeVectors.of(
+          OfflineLibraryStorage._readNullableString(row, 'vibe_model'),
+          bytes is List<int> ? bytes : null,
+        );
+
+        if (stored != null) {
+          vectors.putIfAbsent(localTrackId, () => stored);
+        }
+      }
+
+      return vectors;
+    });
+  }
+
+  /// Downloaded tracks whose stored metadata is missing, unreadable or from an older schema. With
+  /// [missingVectorsBefore], tracks stored without VIBE vectors before that time are included too, for a server that
+  /// may have indexed them since.
+  Future<List<OfflineMetadataRepairRequest>> readMetadataRepairRequests(
+    String serverBaseUrl, {
+    int limit = 32,
+    DateTime? missingVectorsBefore,
+  }) async {
     if (kIsWeb) {
       return const [];
     }
@@ -132,11 +180,19 @@ class _OfflineMetadataStore {
             OR json_valid(f.track_json) = 0
             OR json_valid(f.album_json) = 0
             OR json_valid(f.artist_json) = 0
+            OR (f.vibe_vectors IS NULL AND f.updated_at < ?)
           )
         ORDER BY s.updated_at DESC
         LIMIT ?
       ''',
-          [serverBaseUrl, OfflineDownloadStatus.downloaded.name, OfflineTrackMetadata.currentSchemaVersion, limit],
+          [
+            serverBaseUrl,
+            OfflineDownloadStatus.downloaded.name,
+            OfflineTrackMetadata.currentSchemaVersion,
+            // Without a time, no stored time is earlier than 0 milliseconds.
+            missingVectorsBefore?.millisecondsSinceEpoch ?? 0,
+            limit,
+          ],
         );
 
         return rows
@@ -354,6 +410,8 @@ class _OfflineMetadataStore {
     );
   }
 
+  /// Metadata without VIBE vectors keeps the vectors already stored: downloads read back from the database do not
+  /// carry them, and a server's later answer without them does not mean the stored ones are wrong for the file.
   void _upsertOfflineMetadataFragmentRaw(
     Database db, {
     required String serverBaseUrl,
@@ -373,15 +431,19 @@ class _OfflineMetadataStore {
         track_json,
         album_json,
         artist_json,
+        vibe_model,
+        vibe_vectors,
         created_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(server_base_url, server_track_id) DO UPDATE SET
         local_track_id = excluded.local_track_id,
         schema_version = excluded.schema_version,
         track_json = excluded.track_json,
         album_json = excluded.album_json,
         artist_json = excluded.artist_json,
+        vibe_model = CASE WHEN excluded.vibe_vectors IS NULL THEN vibe_model ELSE excluded.vibe_model END,
+        vibe_vectors = coalesce(excluded.vibe_vectors, vibe_vectors),
         updated_at = excluded.updated_at
     ''',
       [
@@ -392,6 +454,8 @@ class _OfflineMetadataStore {
         jsonEncode(metadata.track.copyWith(offlineArtists: metadata.allArtists).toJson()),
         jsonEncode(metadata.album.toJson()),
         jsonEncode(metadata.artist.toJson()),
+        metadata.vibe?.model,
+        metadata.vibe?.bytes,
         now,
         now,
       ],
@@ -587,8 +651,17 @@ mixin _OfflineMetadataStoreFacade {
 
   Future<List<Track>> readLocalDownloadedTracks() => _ownerMetadata.readLocalDownloadedTracks();
 
-  Future<List<OfflineMetadataRepairRequest>> readMetadataRepairRequests(String serverBaseUrl, {int limit = 32}) =>
-      _ownerMetadata.readMetadataRepairRequests(serverBaseUrl, limit: limit);
+  Future<Map<String, OfflineVibeVectors>> readVibeVectors() => _ownerMetadata.readVibeVectors();
+
+  Future<List<OfflineMetadataRepairRequest>> readMetadataRepairRequests(
+    String serverBaseUrl, {
+    int limit = 32,
+    DateTime? missingVectorsBefore,
+  }) => _ownerMetadata.readMetadataRepairRequests(
+    serverBaseUrl,
+    limit: limit,
+    missingVectorsBefore: missingVectorsBefore,
+  );
 
   Future<void> upsertOfflineMetadataFragment(
     String serverBaseUrl,

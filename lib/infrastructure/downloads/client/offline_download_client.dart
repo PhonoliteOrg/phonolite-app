@@ -21,6 +21,7 @@ import 'package:phonolite_app/data/models/downloads/download_worker_protocol.dar
 import 'package:phonolite_app/data/models/downloads/offline_actor_protocol.dart';
 import 'package:phonolite_app/data/models/downloads/offline_download_snapshot.dart';
 import 'package:phonolite_app/data/models/downloads/offline_track_metadata.dart';
+import 'package:phonolite_app/data/models/downloads/offline_vibe_vectors.dart';
 import 'package:phonolite_app/data/models/library/album.dart';
 import 'package:phonolite_app/data/models/library/artist.dart';
 import 'package:phonolite_app/data/models/library/offline_library_snapshot.dart';
@@ -422,6 +423,12 @@ class OfflineDownloadClient with _OfflineSnapshotPublisherFacade, _OfflineActorC
     }
 
     return _send<List<LocalLikeState>>('readLocalLikeStates');
+  }
+
+  Future<Map<String, OfflineVibeVectors>> readVibeVectors() {
+    final core = _inlineCore;
+
+    return core != null ? core._storage.readVibeVectors() : _send<Map<String, OfflineVibeVectors>>('readVibeVectors');
   }
 
   Future<Playlist> createLocalPlaylist(String name, {String? description}) {

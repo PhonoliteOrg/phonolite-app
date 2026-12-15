@@ -23,6 +23,7 @@ import 'package:phonolite_app/data/models/downloads/offline_deletion_draft.dart'
 import 'package:phonolite_app/data/models/downloads/offline_metadata_repair_request.dart';
 import 'package:phonolite_app/data/models/downloads/offline_track_download.dart';
 import 'package:phonolite_app/data/models/downloads/offline_track_metadata.dart';
+import 'package:phonolite_app/data/models/downloads/offline_vibe_vectors.dart';
 import 'package:phonolite_app/data/models/library/album.dart';
 import 'package:phonolite_app/data/models/library/artist.dart';
 import 'package:phonolite_app/data/models/library/source_track_ref.dart';
@@ -88,7 +89,7 @@ class OfflineLibraryStorage
   static const String _indexFileName = 'offline_library.json';
   static const String _databaseFileName = 'phonolite_offline.sqlite';
   static const String _partialExtension = 'part';
-  static const int _schemaVersion = 13;
+  static const int _schemaVersion = 14;
   static const Object _storageUnset = Object();
 
   final bool keepDatabaseOpen;

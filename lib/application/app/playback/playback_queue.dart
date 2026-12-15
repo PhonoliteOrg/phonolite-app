@@ -78,12 +78,16 @@ class _PlaybackQueue {
 
         if (await _localShuffleCanStartFromTrack(mode, trackId)) {
           await _host.queueLocalShuffle(startTrackId: trackId);
-
-          return;
+          // VIBE that cannot play on this device turns itself off; the tapped song then plays in its queue.
+          if (mode != ShuffleMode.vibe || _host._playbackState.shuffleMode != ShuffleMode.off) {
+            return;
+          }
         }
       }
 
-      _host.updateShuffleMode(ShuffleMode.off, scope: ActionScope.local);
+      if (_host._playbackState.shuffleMode != ShuffleMode.off) {
+        _host.updateShuffleMode(ShuffleMode.off, scope: ActionScope.local);
+      }
     }
 
     final available = <String, Track>{
@@ -477,6 +481,7 @@ class _PlaybackQueue {
       case ShuffleMode.all:
       case ShuffleMode.artist:
       case ShuffleMode.album:
+      case ShuffleMode.vibe:
         return _host._localLibrary.track(trackId) != null;
       case ShuffleMode.liked:
         return _host._localTrackIsLiked(trackId);
@@ -496,7 +501,6 @@ class _PlaybackQueue {
 
         return _host._localLibrary.matchesCustomShuffle(track, artistIds: artistIds, genres: genres);
       case ShuffleMode.currentPlaylist:
-      case ShuffleMode.vibe:
       case ShuffleMode.off:
         return false;
     }

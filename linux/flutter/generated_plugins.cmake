@@ -14,6 +14,7 @@ list(APPEND FLUTTER_FFI_PLUGIN_LIST
   phonolite_opus
   phonolite_local_audio
   phonolite_quic
+  phonolite_vibe
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

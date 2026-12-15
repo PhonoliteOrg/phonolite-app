@@ -1,0 +1,6 @@
+/android/src/main/jniLibs/
+/native/vibe_player/target/
+/ios/target/
+/macos/target/
+/ios/libphonolite_vibe.a
+/macos/libphonolite_vibe.a

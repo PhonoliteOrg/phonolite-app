@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:phonolite_vibe/phonolite_vibe.dart';
 import 'package:phonolite_app/data/repositories/preferences_coordinator.dart';
 import 'package:phonolite_app/application/app/app_controller.dart';
 import 'package:phonolite_app/data/models/audio/audio_stream_quality.dart';
@@ -44,6 +45,8 @@ import 'package:phonolite_app/data/models/collections/playlist_image_edit.dart';
 import 'package:phonolite_app/data/models/library/metadata_update_event.dart';
 import 'package:phonolite_app/data/models/library/search_result.dart';
 import 'package:phonolite_app/data/models/downloads/offline_track_metadata.dart';
+import 'package:phonolite_app/data/models/downloads/offline_vibe_vectors.dart';
+import 'package:phonolite_app/application/playback/vibe_device_catalogue.dart';
 import 'package:phonolite_app/data/models/server/download_batch_manifest.dart';
 import 'package:phonolite_app/data/models/server/server_capabilities.dart';
 import 'package:phonolite_app/data/models/server/shuffle_session_page.dart';
@@ -349,6 +352,127 @@ void main() {
       expect(connection.saved.map((checkpoint) => checkpoint.shuffleMode), everyElement(ShuffleMode.off));
       expect(connection.saved.last.trackId, 'a');
       expect(connection.saved.last.deckId, isNull);
+    });
+  });
+
+  group('VIBE shuffle on downloaded songs', () {
+    Future<(_Harness, _VibePickers)> startDevice(int count, {required int withVectors}) async {
+      final directory = await Directory.systemTemp.createTemp('vibe_device_');
+      addTearDown(() => directory.delete(recursive: true));
+      final storage = await _seedVibeLibrary(directory, count, withVectors: withVectors);
+      addTearDown(storage.close);
+      final pickers = _VibePickers();
+      final connection = _Connection();
+      final harness = _Harness(
+        connection: connection,
+        offlineStorage: storage,
+        offlineDownloadManager: OfflineDownloadManager(connection: connection, storage: storage),
+        vibePicker: pickers.start,
+      );
+      addTearDown(harness.controller.close);
+      await harness.controller.initialize();
+      return (harness, pickers);
+    }
+
+    Track song(_Harness harness, int index) =>
+        harness.controller.offlineTracks.singleWhere((track) => track.title == 'Vibe song $index');
+
+    test('plays from the tapped song over the songs with vectors and judges each pick on the device', () async {
+      final (harness, pickers) = await startDevice(34, withVectors: 32);
+      final controller = harness.controller;
+      expect(controller.localVibeShuffleAvailable, isFalse, reason: 'nothing was checked yet');
+      expect(await controller.refreshLocalVibeShuffle(), isTrue);
+      expect(controller.localVibeShuffleAvailable, isTrue);
+
+      controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.local);
+      final tapped = song(harness, 5);
+      await controller.playOfflineTrack(tapped.id);
+
+      final picker = pickers.started.single;
+      expect(picker.startId, tapped.id);
+      expect(picker.songs.map((song) => song.id), isNot(contains(song(harness, 33).id)));
+      expect(picker.songs, hasLength(32));
+      expect(controller.playbackState.shuffleMode, ShuffleMode.vibe);
+      expect(controller.playbackState.queueSource, PlaybackQueueSource.offline);
+      expect(harness.audio.localStarts.single.trackId, tapped.id);
+
+      final firstPick = picker.current;
+      await controller.nextTrack();
+      expect(harness.audio.localStarts.last.trackId, firstPick);
+      expect(picker.calls, isEmpty, reason: 'the tapped song is never judged');
+
+      harness.onStarted!();
+      await _resumeUntil(() => controller.playbackState.isPlaying && !controller.playbackState.isLoading);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await controller.nextTrack();
+
+      expect(picker.calls, ['next:$firstPick:skipped']);
+      expect(picker.heard.single, greaterThan(Duration.zero));
+      expect(harness.audio.localStarts.last.trackId, picker.current);
+    });
+
+    test('a finished pick plays the song prepared after it, gaplessly', () async {
+      final (harness, pickers) = await startDevice(32, withVectors: 32);
+      final controller = harness.controller;
+      controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.local);
+      await controller.playOfflineTrack(song(harness, 0).id);
+      final picker = pickers.started.single;
+      final firstPick = picker.current;
+      final prepared = picker.afterFinish;
+
+      await _resumeUntil(() => harness.audio.preparations.lastOrNull?.track.id == firstPick);
+      harness.audio.onGaplessTransition!(harness.audio.preparations.last.id);
+      await _resumeUntil(() => harness.audio.preparations.last.track.id == prepared);
+      harness.audio.onGaplessTransition!(harness.audio.preparations.last.id);
+
+      expect(controller.playbackState.track?.id, prepared);
+      await _resumeUntil(() => picker.calls.isNotEmpty);
+      expect(picker.calls, ['next:$firstPick:finished']);
+      expect(harness.audio.localStarts, hasLength(1));
+    });
+
+    test('a tapped song restarts the running session from it', () async {
+      final (harness, pickers) = await startDevice(32, withVectors: 32);
+      final controller = harness.controller;
+      controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.local);
+      await controller.playOfflineTrack(song(harness, 0).id);
+      final tapped = song(harness, 20);
+
+      await controller.playOfflineTrack(tapped.id);
+      await controller.nextTrack();
+
+      expect(pickers.started, hasLength(1));
+      final picker = pickers.started.single;
+      expect(picker.calls, ['restart:${tapped.id}']);
+      expect(harness.audio.localStarts.map((start) => start.trackId).skip(1), [tapped.id, picker.current]);
+      expect(controller.playbackState.shuffleMode, ShuffleMode.vibe);
+    });
+
+    test('too few songs with vectors leave VIBE off and a tapped song plays in its queue', () async {
+      final (harness, pickers) = await startDevice(32, withVectors: VibeDeviceCatalogue.minimumSongs - 1);
+      final controller = harness.controller;
+      expect(await controller.refreshLocalVibeShuffle(), isFalse);
+
+      controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.local);
+      final tapped = song(harness, 3);
+      await controller.playOfflineTrack(tapped.id);
+
+      expect(pickers.started, isEmpty);
+      expect(controller.playbackState.localShuffleMode, ShuffleMode.off);
+      expect(controller.messages.map((entry) => entry.message), contains(startsWith('VIBE needs 30 downloaded songs')));
+      expect(harness.audio.localStarts.single.trackId, tapped.id);
+      expect(controller.playbackState.queueSource, PlaybackQueueSource.offline);
+    });
+
+    test('changing the shuffle scope ends the session on the device', () async {
+      final (harness, pickers) = await startDevice(32, withVectors: 32);
+      final controller = harness.controller;
+      controller.updateShuffleMode(ShuffleMode.vibe, scope: ActionScope.local);
+      await controller.playOfflineTrack(song(harness, 0).id);
+
+      controller.updateShuffleMode(ShuffleMode.all, scope: ActionScope.local);
+
+      await _resumeUntil(() => pickers.started.single.closed);
     });
   });
 
@@ -5782,6 +5906,96 @@ _Harness _resumeHarness(OfflineLibraryStorage storage, PlaybackResumeStorage res
   );
 }
 
+/// [count] downloaded songs by five artists; the first [withVectors] have VIBE vectors from their server.
+Future<OfflineLibraryStorage> _seedVibeLibrary(Directory directory, int count, {required int withVectors}) async {
+  final storage = OfflineLibraryStorage(baseDirectory: directory);
+  for (var index = 0; index < count; index++) {
+    final track = offlineTestTrack(
+      id: 'server-$index',
+      title: 'Vibe song $index',
+      artist: 'Artist ${index % 5}',
+      artistId: 'artist-${index % 5}',
+    );
+    final media = await offlineTestMediaFile(directory, 'vibe-$index.mp3');
+    await storage.upsertDownload(
+      await storage.prepareDownload(
+        offlineTestDownload(serverBaseUrl: 'https://unused.test', track: track, filePath: media.path),
+      ),
+    );
+    if (index < withVectors) {
+      await storage.upsertOfflineMetadataFragment(
+        'https://unused.test',
+        track.id,
+        OfflineTrackMetadata(
+          schemaVersion: OfflineTrackMetadata.currentSchemaVersion,
+          track: track,
+          album: Album(id: 'album-1', title: 'The Album', artist: track.artist, artistId: track.artistId!, trackCount: 1),
+          artist: Artist(id: track.artistId!, name: track.artist, albumCount: 1),
+          vibe: OfflineVibeVectors.of('vibe-small-v1', List.filled(OfflineVibeVectors.length, index)),
+        ),
+      );
+    }
+  }
+  return storage;
+}
+
+/// Starts [_ScriptedVibePicker]s and keeps them for the test to inspect.
+class _VibePickers {
+  final started = <_ScriptedVibePicker>[];
+
+  Future<VibePicker?> start(List<VibeSong> songs, {String? startId, required int seed}) async {
+    final picker = _ScriptedVibePicker(songs, startId);
+    started.add(picker);
+    return picker;
+  }
+}
+
+/// Picks the songs in catalogue order after the start. A finished song is followed by the song prepared after it;
+/// any other ending skips that song too.
+class _ScriptedVibePicker implements VibePicker {
+  _ScriptedVibePicker(this.songs, this.startId)
+    : _order = [
+        for (var index = 0; index < songs.length; index++)
+          if (songs[index].id != startId) index,
+      ];
+
+  final List<VibeSong> songs;
+  final String? startId;
+  final calls = <String>[];
+  final heard = <Duration>[];
+  List<int> _order;
+  int _position = 0;
+  bool closed = false;
+
+  String get current => songs[choice.current].id;
+  String? get afterFinish => songs[choice.afterFinish!].id;
+
+  @override
+  VibeChoice get choice =>
+      VibeChoice(_order[_position % _order.length], _order[(_position + 1) % _order.length]);
+
+  @override
+  Future<VibeChoice?> next(VibeEnding ending, {required Duration heard, required bool liked}) async {
+    calls.add('next:$current:${ending.name}');
+    this.heard.add(heard);
+    _position += ending == VibeEnding.finished ? 1 : 2;
+    return choice;
+  }
+
+  @override
+  Future<VibeChoice?> restart(String songId) async {
+    calls.add('restart:$songId');
+    _order = [
+      for (final index in _order)
+        if (songs[index].id != songId) index,
+    ];
+    return choice;
+  }
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
 Future<void> _resumeUntil(FutureOr<bool> Function() condition) async {
   final deadline = DateTime.now().add(const Duration(seconds: 4));
 
@@ -5990,6 +6204,7 @@ class _Harness {
     ArtworkPreloader? shuffleArtworkPreloader,
     AuthStorage? authStorage,
     PlaybackResumeStorage? playbackResumeStorage,
+    VibePickerStarter? vibePicker,
   }) : connection = connection ?? _Connection(),
        auth = _MemoryAuth(authenticated) {
     controller = AppController(
@@ -6015,6 +6230,7 @@ class _Harness {
       vehicleSurfaceService: vehicle,
       localNetworkPermissionService: permissions,
       playbackClock: () => playbackTime,
+      vibePicker: vibePicker,
     );
   }
   late final AppController controller;

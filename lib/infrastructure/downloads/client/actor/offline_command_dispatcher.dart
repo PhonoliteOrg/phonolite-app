@@ -114,6 +114,8 @@ Future<Object?> _handleOfflineActorCommand(_OfflineDownloadActorCore core, Offli
       return null;
     case 'readLocalLikeStates':
       return core.readLocalLikeStates();
+    case 'readVibeVectors':
+      return core._storage.readVibeVectors();
     case 'createLocalPlaylist':
       final request = command.payload! as OfflinePlaylistDetailsRequest;
 

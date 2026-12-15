@@ -214,6 +214,31 @@ void main() {
     }
   });
 
+  testWidgets('VIBE is offered for downloaded songs once enough have vectors', (
+    tester,
+  ) async {
+    final controller = (await tester.runAsync(
+      () async => _Controller(ActionScope.local, localVibe: true),
+    ))!;
+    try {
+      await _pump(tester, controller, 390, 1);
+      await _open(tester);
+      expect(_option(tester, 'VIBE').enabled, isTrue);
+      expect(find.text(_vibeReason), findsNothing);
+      await _switchTo(tester, ActionScope.server);
+      expect(_option(tester, 'VIBE').enabled, isFalse);
+      await _switchTo(tester, ActionScope.local);
+      await _choose(tester, 'VIBE');
+      expect(
+        controller.selections.last,
+        (mode: ShuffleMode.vibe, scope: ActionScope.local),
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(controller.close);
+    }
+  });
+
   testWidgets('VIBE is offered for server playback when the server has it on', (tester) async {
     final controller = (await tester.runAsync(
       () async => _Controller(ActionScope.server, vibe: true),
@@ -222,8 +247,10 @@ void main() {
       await _pump(tester, controller, 390, 1);
       await _open(tester);
       expect(_option(tester, 'VIBE').enabled, isTrue);
+      expect(find.text(_vibeReason), findsNothing);
       await _switchTo(tester, ActionScope.local);
       expect(_option(tester, 'VIBE').enabled, isFalse);
+      expect(find.text(_vibeReason), findsOneWidget);
       await _switchTo(tester, ActionScope.server);
       await _choose(tester, 'VIBE');
       expect(controller.selections.last, (mode: ShuffleMode.vibe, scope: ActionScope.server));
@@ -336,8 +363,15 @@ final _track = Track(
   inPlaylists: false,
 );
 
+const _vibeReason = 'Needs downloaded songs from a server with VIBE';
+
 class _Controller extends AppController {
-  _Controller(ActionScope scope, {this.authorized = true, this.vibe = false})
+  _Controller(
+    ActionScope scope, {
+    this.authorized = true,
+    this.vibe = false,
+    this.localVibe = false,
+  })
     : super(
         connection: ServerConnection(baseUrl: 'http://unused.test/api'),
       ) {
@@ -356,6 +390,11 @@ class _Controller extends AppController {
 
   final bool authorized;
   final bool vibe;
+
+  /// Whether downloaded songs can play VIBE, which the picker learns only by
+  /// checking.
+  final bool localVibe;
+  bool _localVibeChecked = false;
   late PlaybackState state;
   final selections = <({ShuffleMode mode, ActionScope scope})>[];
   final _likes = StreamController<List<Track>>.broadcast();
@@ -369,6 +408,14 @@ class _Controller extends AppController {
       AuthState(isAuthorized: authorized, baseUrl: connection.baseUrl);
   @override
   bool get vibeShuffleAvailable => vibe;
+  @override
+  bool get localVibeShuffleAvailable => _localVibeChecked && localVibe;
+  @override
+  Future<bool> refreshLocalVibeShuffle() async {
+    _localVibeChecked = true;
+    return localVibe;
+  }
+
   @override
   List<Track> get offlineTracks => [_track];
   @override

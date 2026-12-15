@@ -5,6 +5,7 @@ import 'package:phonolite_app/data/models/collections/playlist.dart';
 import 'package:phonolite_app/data/models/collections/playlist_image_edit.dart';
 import 'package:phonolite_app/data/models/downloads/download_quality.dart';
 import 'package:phonolite_app/data/models/downloads/offline_download_snapshot.dart';
+import 'package:phonolite_app/data/models/downloads/offline_vibe_vectors.dart';
 import 'package:phonolite_app/data/models/library/album.dart';
 import 'package:phonolite_app/data/models/library/artist.dart';
 import 'package:phonolite_app/data/models/library/offline_library_snapshot.dart';
@@ -159,6 +160,9 @@ class OfflineDownloadManager {
   Future<void> setLocalLike(Track track, bool liked) => _client.setLocalLike(track, liked);
 
   Future<List<LocalLikeState>> readLocalLikeStates() => _client.readLocalLikeStates();
+
+  /// The VIBE vectors of every downloaded track that has them, by local track ID.
+  Future<Map<String, OfflineVibeVectors>> readVibeVectors() => _client.readVibeVectors();
 
   Future<Playlist> createLocalPlaylist(String name, {String? description}) =>
       _client.createLocalPlaylist(name, description: description);

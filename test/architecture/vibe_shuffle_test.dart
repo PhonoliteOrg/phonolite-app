@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:phonolite_app/application/playback/vibe_device_catalogue.dart';
 import 'package:phonolite_app/application/playback/vibe_shuffle_deck.dart';
 import 'package:phonolite_app/data/models/app/action_scope.dart';
+import 'package:phonolite_app/data/models/downloads/offline_vibe_vectors.dart';
 import 'package:phonolite_app/data/models/library/track.dart';
 import 'package:phonolite_app/data/models/playback/device_playback_snapshot.dart';
 import 'package:phonolite_app/data/models/playback/shuffle_mode.dart';
@@ -199,6 +201,46 @@ void main() {
     final restored = DevicePlaybackSnapshot.fromJson(jsonDecode(jsonEncode(snapshot.toJson())) as Map<String, dynamic>);
 
     expect(restored.serverShuffleMode, ShuffleMode.vibe);
+  });
+
+  group('VIBE on the device', () {
+    OfflineVibeVectors vectors(String model) => OfflineVibeVectors.of(model, List.filled(OfflineVibeVectors.length, 1))!;
+
+    test('uses the songs of the model most downloaded songs have, once each', () {
+      final songs = [for (var index = 0; index < 5; index++) _track('$index')];
+      final catalogue = VibeDeviceCatalogue.of([...songs, songs[0]], {
+        '0': vectors('vibe-small-v1'),
+        '1': vectors('vibe-large-v2'),
+        '2': vectors('vibe-small-v1'),
+        '4': vectors('vibe-small-v1'),
+      });
+
+      expect(catalogue.songs.map((song) => song.id), ['0', '2', '4']);
+      expect(catalogue.tracks, [songs[0], songs[2], songs[4]]);
+      expect(catalogue.songs.first.length, const Duration(minutes: 3));
+      expect(catalogue.songs.first.artistIds, ['artist-1']);
+    });
+
+    test('plays once enough songs of one to twelve minutes, or of unknown length, have vectors', () {
+      Map<String, OfflineVibeVectors> all(List<Track> tracks) => {
+        for (final track in tracks) track.id: vectors('vibe-small-v1'),
+      };
+      final enough = [
+        for (var index = 0; index < VibeDeviceCatalogue.minimumSongs; index++)
+          offlineTestTrack(id: '$index', durationMs: index.isEven ? 0 : 60000),
+      ];
+      final short = [...enough.skip(1), offlineTestTrack(id: 'short', durationMs: 59000)];
+      final long = [...enough.skip(1), offlineTestTrack(id: 'long', durationMs: 721000)];
+
+      expect(VibeDeviceCatalogue.of(enough, all(enough)).playable, isTrue);
+      expect(VibeDeviceCatalogue.of(enough.skip(1), all(enough)).playable, isFalse);
+      for (final tracks in [short, long]) {
+        final catalogue = VibeDeviceCatalogue.of(tracks, all(tracks));
+        expect(catalogue.songs, hasLength(VibeDeviceCatalogue.minimumSongs), reason: 'the picker still knows it');
+        expect(catalogue.playable, isFalse);
+      }
+      expect(VibeDeviceCatalogue.of(enough, const {}).playable, isFalse);
+    });
   });
 }
 

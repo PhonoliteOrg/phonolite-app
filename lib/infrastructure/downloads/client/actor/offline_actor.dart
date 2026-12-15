@@ -203,6 +203,7 @@ void _offlineDownloadActorMain(OfflineActorInit init) {
 bool _offlineActorCommandNeedsDownloadState(String name) {
   return switch (name) {
     'readLocalLikeStates' ||
+    'readVibeVectors' ||
     'loadLocalPlaylists' ||
     'loadLocalPlaylistTracks' ||
     'loadLocalLikedTracks' ||

@@ -365,6 +365,13 @@ class _ShuffleCoordinator {
         return;
       }
 
+      if (mode == ShuffleMode.vibe) {
+        // VIBE plays from its own session over the downloaded songs, starting from the tapped song.
+        await _host._vibeCoordinator.start(startTrackId: startTrackId, play: play);
+
+        return;
+      }
+
       List<Track> tracks;
       OfflineQueueSource offlineSource;
       String? sourcePlaylistId;
@@ -611,6 +618,10 @@ class _ShuffleCoordinator {
   Future<bool> _ensureLocalShuffleQueue({bool play = true}) async {
     if (_host._playbackState.shuffleMode == ShuffleMode.off) {
       return false;
+    }
+
+    if (_host._playbackState.shuffleMode == ShuffleMode.vibe) {
+      return _host._vibeCoordinator.ensure(play: play);
     }
 
     if (_host._playQueue.isNotEmpty &&

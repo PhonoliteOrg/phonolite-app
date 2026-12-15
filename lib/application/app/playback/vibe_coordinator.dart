@@ -3,9 +3,10 @@ part of '../app_controller.dart';
 /// The song gapless playback may prepare after the playing VIBE song, and the deck state it was read from.
 typedef _VibeSuccessor = ({VibeShuffleDeck deck, int revision, Track track, VibeMove move});
 
-/// Plays VIBE shuffle from a server session. The session picks each next song from how the listener treated the
-/// songs before it; this coordinator tells it how each judged song ended, keeps the songs played for Previous, and
-/// offers the song the session prepared for gapless playback.
+/// Plays VIBE shuffle from a session on the server when streaming, or on the device over downloaded songs. The
+/// session picks each next song from how the listener treated the songs before it; this coordinator tells it how each
+/// judged song ended, keeps the songs played for Previous, and offers the song the session prepared for gapless
+/// playback.
 ///
 /// Requests about the session run one at a time, since each carries the step of the answer before it.
 class _VibeCoordinator {
@@ -13,50 +14,63 @@ class _VibeCoordinator {
   static const _retryDelay = Duration(seconds: 30);
 
   final AppController _host;
+  final _VibeBackend _server;
+  final _DeviceVibeBackend _device;
   final _requests = RequestGeneration();
   final _actions = SerialActionQueue();
 
   /// Time the playing song was heard, which does not grow while paused or loading or when seeking forward.
   final _heard = Stopwatch();
   VibeShuffleDeck? _deck;
-  int? _deckSession;
+
+  /// The backend that started [_deck], and its revision then.
+  _VibeBackend? _deckBackend;
+  int _deckRevision = 0;
   String? _heardTrackId;
   DateTime? _startFailedAt;
 
-  _VibeCoordinator(this._host);
+  _VibeCoordinator(this._host, VibePickerStarter startPicker)
+    : _server = _ServerVibeBackend(_host),
+      _device = _DeviceVibeBackend(_host, startPicker);
 
-  String get _clientId => _host._shuffleCoordinator._serverClientId;
+  /// The backend for the selected shuffle scope.
+  _VibeBackend get _backend => _host._playbackState.shuffleScope == ActionScope.local ? _device : _server;
 
-  bool get _selected =>
-      _host._playbackState.shuffleMode == ShuffleMode.vibe && _host._playbackState.shuffleScope == ActionScope.server;
+  bool get _selected => _host._playbackState.shuffleMode == ShuffleMode.vibe;
 
   VibeShuffleDeck? get deck => _deck;
 
-  /// Ends the session, for a change of shuffle mode or a queue that is not VIBE.
+  /// Whether the downloaded songs were enough for VIBE when last checked.
+  bool get deviceReady => _device.ready;
+
+  /// Checks whether the downloaded songs are enough for VIBE now.
+  Future<bool> refreshDevice() => _device.refresh();
+
+  /// Ends the session, for a change of shuffle mode or scope, or a queue that is not VIBE.
   void clear() {
     _requests.advance();
     _startFailedAt = null;
     final deck = _deck;
-    final session = _deckSession;
+    final backend = _deckBackend;
     _deck = null;
-    _deckSession = null;
-    if (deck != null) {
-      _end(deck.sessionId, session);
+    _deckBackend = null;
+    if (deck != null && backend != null) {
+      backend.end(deck.sessionId, _deckRevision);
     }
   }
 
   /// Starts VIBE from [startTrackId], which the listener tapped, or from nothing when it is null. A tapped song plays
   /// now when [play] is true and the session picks the songs after it; with no song, the first pick plays.
-  Future<void> start({String? startTrackId, bool play = true}) => _serial((isCurrent) async {
+  Future<void> start({String? startTrackId, bool play = true}) => _serial((backend, isCurrent) async {
     if (startTrackId == null) {
       // Without a tap, a session prepared in the background follows the playing song.
-      return _create(play ? null : _host._playbackState.track, play: play, isCurrent: isCurrent);
+      return _create(backend, play ? null : _host._playbackState.track, play: play, isCurrent: isCurrent);
     }
 
     final playing = _host._playbackState.track;
-    final tapped = playing != null && _serverId(playing) == startTrackId
+    final tapped = playing != null && backend.idOf(playing) == startTrackId
         ? playing
-        : await _host.connection.fetchTrackById(startTrackId);
+        : await backend.tapped(startTrackId);
     if (!isCurrent()) {
       return false;
     }
@@ -64,12 +78,7 @@ class _VibeCoordinator {
     final deck = _deck;
     if (deck != null) {
       try {
-        final picks = await _host.connection.restartVibeSession(
-          deck.sessionId,
-          clientId: _clientId,
-          step: deck.step,
-          trackId: startTrackId,
-        );
+        final picks = await backend.restart(deck.sessionId, step: deck.step, trackId: startTrackId);
         if (!isCurrent() || !identical(_deck, deck)) {
           return false;
         }
@@ -83,14 +92,12 @@ class _VibeCoordinator {
         }
 
         return true;
-      } on ApiException catch (error) {
-        if (!_sessionLost(error)) {
-          rethrow;
-        }
+      } on _VibeSessionLost {
+        // A new session starts from the tapped song.
       }
     }
 
-    return _create(tapped, play: play, isCurrent: isCurrent);
+    return _create(backend, tapped, play: play, isCurrent: isCurrent);
   });
 
   /// Makes sure a session exists. Without one, it starts from the playing song, and with [play] moves on to the
@@ -101,7 +108,7 @@ class _VibeCoordinator {
         return true;
       }
 
-      return _serial((isCurrent) async {
+      return _serial((_, isCurrent) async {
         final deck = _deck;
         if (deck == null) {
           return false;
@@ -124,12 +131,12 @@ class _VibeCoordinator {
       return false;
     }
 
-    return _serial((isCurrent) async {
+    return _serial((backend, isCurrent) async {
       if (_deck != null) {
         return true;
       }
 
-      if (!await _create(playing, play: false, isCurrent: isCurrent)) {
+      if (!await _create(backend, playing, play: false, isCurrent: isCurrent)) {
         return false;
       }
 
@@ -149,11 +156,11 @@ class _VibeCoordinator {
 
   /// Moves to the next song. At the live song the session hears how it ended: [finished] when it played to its end
   /// by itself, otherwise a repeat or a skip after the time heard.
-  Future<void> next({required bool finished}) => _serial((isCurrent) async {
+  Future<void> next({required bool finished}) => _serial((backend, isCurrent) async {
     var deck = _deck;
     if (deck == null) {
       final playing = _host._playbackState.track;
-      if (!await _create(playing, play: playing == null, isCurrent: isCurrent) || playing == null) {
+      if (!await _create(backend, playing, play: playing == null, isCurrent: isCurrent) || playing == null) {
         return false;
       }
 
@@ -175,17 +182,12 @@ class _VibeCoordinator {
         : deck.liveLooped
         ? VibeOutcome.repeated
         : VibeOutcome.skipped;
-    final report = _report(live, outcome);
+    final report = _report(backend, live, outcome);
     final VibePicks picks;
     try {
-      picks = await _host.connection.reportVibeSong(
-        deck.sessionId,
-        clientId: _clientId,
-        step: deck.step,
-        report: report,
-      );
-    } on ApiException catch (error) {
-      if (!_sessionLost(error) || !isCurrent() || !identical(_deck, deck)) {
+      picks = await backend.report(deck.sessionId, step: deck.step, report: report);
+    } on _VibeSessionLost {
+      if (!isCurrent() || !identical(_deck, deck)) {
         rethrow;
       }
 
@@ -195,12 +197,12 @@ class _VibeCoordinator {
           : deck.position > 0
           ? deck.tracks[deck.position - 1]
           : null;
-      final replacement = await _replace(from, isCurrent);
+      final replacement = await _replace(backend, from, isCurrent);
       if (replacement == null || !identical(_deck, deck)) {
         return false;
       }
 
-      _adopt(deck.continuedBy(replacement));
+      _adopt(backend, deck.continuedBy(replacement));
       await _host._playCurrent();
 
       return true;
@@ -218,7 +220,7 @@ class _VibeCoordinator {
   });
 
   /// Moves back to the song played before. At the first song, that song starts again.
-  Future<void> previous() => _serial((isCurrent) async {
+  Future<void> previous() => _serial((_, isCurrent) async {
     final deck = _deck;
     if (deck != null && deck.back()) {
       _show(deck);
@@ -245,8 +247,9 @@ class _VibeCoordinator {
   void advancedGaplessly(VibeShuffleDeck deck, VibeMove move) {
     final finished = deck.advance(move);
     _show(deck);
-    if (finished != null) {
-      unawaited(_reportFinished(deck, finished));
+    final backend = _deckBackend;
+    if (finished != null && backend != null) {
+      unawaited(_reportFinished(backend, deck, finished));
     }
   }
 
@@ -276,21 +279,16 @@ class _VibeCoordinator {
     }
   }
 
-  Future<void> _reportFinished(VibeShuffleDeck deck, Track finished) async {
-    final report = _report(finished, VibeOutcome.finished);
+  Future<void> _reportFinished(_VibeBackend backend, VibeShuffleDeck deck, Track finished) async {
+    final report = _report(backend, finished, VibeOutcome.finished);
     try {
-      await _serial((isCurrent) async {
+      await _serial((_, isCurrent) async {
         if (!identical(_deck, deck)) {
           return false;
         }
 
         try {
-          final picks = await _host.connection.reportVibeSong(
-            deck.sessionId,
-            clientId: _clientId,
-            step: deck.step,
-            report: report,
-          );
+          final picks = await backend.report(deck.sessionId, step: deck.step, report: report);
           if (!isCurrent() || !identical(_deck, deck)) {
             return false;
           }
@@ -300,29 +298,24 @@ class _VibeCoordinator {
 
             return true;
           }
-        } on ApiException catch (error) {
-          if (!_sessionLost(error) || !isCurrent() || !identical(_deck, deck)) {
+        } on _VibeSessionLost {
+          if (!isCurrent() || !identical(_deck, deck)) {
             rethrow;
           }
 
-          final replacement = await _replace(deck.live, isCurrent);
+          final replacement = await _replace(backend, deck.live, isCurrent);
           if (replacement == null || !identical(_deck, deck)) {
             return false;
           }
 
-          _adopt(deck.continuedAfterLive(replacement));
+          _adopt(backend, deck.continuedAfterLive(replacement));
           _host._gaplessCoordinator.prepare();
 
           return true;
         }
 
         // The session went on with another song than the one playing; it starts over from the playing song.
-        final picks = await _host.connection.restartVibeSession(
-          deck.sessionId,
-          clientId: _clientId,
-          step: deck.step,
-          trackId: _serverId(deck.live),
-        );
+        final picks = await backend.restart(deck.sessionId, step: deck.step, trackId: backend.idOf(deck.live));
         if (!isCurrent() || !identical(_deck, deck)) {
           return false;
         }
@@ -339,23 +332,22 @@ class _VibeCoordinator {
 
   /// Starts a session from [from], or from nothing, and shows it as the queue. With [play] the session's first
   /// song plays: [from] when given, otherwise the first pick.
-  Future<bool> _create(Track? from, {required bool play, required bool Function() isCurrent}) async {
+  Future<bool> _create(
+    _VibeBackend backend,
+    Track? from, {
+    required bool play,
+    required bool Function() isCurrent,
+  }) async {
+    final revision = backend.revision;
     final VibePicks picks;
     try {
-      picks = await _host.connection.createVibeSession(
-        clientId: _clientId,
-        startTrackId: from == null ? null : _serverId(from),
-      );
-    } on ApiException catch (error) {
+      picks = await backend.create(from);
+    } on _VibeUnavailable catch (error) {
       if (isCurrent()) {
-        _startFailed(error);
+        _startFailed(backend, error);
       }
 
-      if (error.statusCode == 409) {
-        return false;
-      }
-
-      rethrow;
+      return false;
     } on Object {
       if (isCurrent()) {
         _startFailedAt = DateTime.now();
@@ -365,12 +357,12 @@ class _VibeCoordinator {
     }
 
     if (!isCurrent()) {
-      _end(picks.sessionId, _host.connection.sessionRevision);
+      backend.end(picks.sessionId, revision);
 
       return false;
     }
 
-    _adopt(from == null ? VibeShuffleDeck.starting(picks) : VibeShuffleDeck.following(from, picks));
+    _adopt(backend, from == null ? VibeShuffleDeck.starting(picks) : VibeShuffleDeck.following(from, picks));
     if (play) {
       await _host._playCurrent();
     } else {
@@ -380,47 +372,51 @@ class _VibeCoordinator {
     return true;
   }
 
-  /// Starts a session to replace one the server no longer has. Returns null when VIBE is no longer available.
-  Future<VibePicks?> _replace(Track? from, bool Function() isCurrent) async {
+  /// Starts a session to replace one the backend no longer has. Returns null when VIBE is no longer available.
+  Future<VibePicks?> _replace(_VibeBackend backend, Track? from, bool Function() isCurrent) async {
     try {
-      final picks = await _host.connection.createVibeSession(
-        clientId: _clientId,
-        startTrackId: from == null ? null : _serverId(from),
-      );
+      final picks = await backend.create(from);
+      if (isCurrent()) {
+        return picks;
+      }
 
-      return isCurrent() ? picks : null;
-    } on ApiException catch (error) {
+      backend.end(picks.sessionId, backend.revision);
+
+      return null;
+    } on _VibeUnavailable catch (error) {
+      if (isCurrent()) {
+        _startFailed(backend, error);
+      }
+
+      return null;
+    } on Object {
       if (!isCurrent()) {
         return null;
       }
 
-      _startFailed(error);
-      if (error.statusCode == 409) {
-        return null;
-      }
-
+      _startFailedAt = DateTime.now();
       rethrow;
     }
   }
 
-  void _startFailed(ApiException error) {
+  /// Ends VIBE in the backend's scope, which cannot play it now.
+  void _startFailed(_VibeBackend backend, _VibeUnavailable error) {
     _startFailedAt = DateTime.now();
-    if (error.statusCode == 409) {
-      // The server answers 409 to new sessions only while an administrator has VIBE turned off.
-      _host._pushMessage('VIBE shuffle is turned off on this server', level: LogLevel.warning);
-      _host.updateShuffleMode(ShuffleMode.off, scope: ActionScope.server);
-    }
+    _host._pushMessage(error.message, level: LogLevel.warning);
+    _host.updateShuffleMode(ShuffleMode.off, scope: backend.scope);
   }
 
   /// Makes [deck] the session in play and installs its songs as the queue.
-  void _adopt(VibeShuffleDeck deck) {
+  void _adopt(_VibeBackend backend, VibeShuffleDeck deck) {
     _deck = deck;
-    _deckSession = _host.connection.sessionRevision;
+    _deckBackend = backend;
+    _deckRevision = backend.revision;
     _startFailedAt = null;
     final source = PlaybackSourceContext(kind: 'standalone');
     _host._setQueue(
       deck.tracks,
-      queueSource: PlaybackQueueSource.none,
+      queueSource: backend.queueSource,
+      offlineQueueSource: backend.offlineQueueSource,
       preserveServerShuffle: true,
       sourceContext: source,
     );
@@ -435,45 +431,31 @@ class _VibeCoordinator {
     _host._playIndex = deck.position;
   }
 
-  VibeReport _report(Track track, VibeOutcome outcome) {
+  VibeReport _report(_VibeBackend backend, Track track, VibeOutcome outcome) {
     final heard = _heardTrackId == track.id ? _heard.elapsed : Duration.zero;
     final playing = _host._playbackState.track;
-    final liked = playing?.id == track.id ? playing!.liked : _host.connection.projectServerTrack(track).liked;
+    final liked = playing?.id == track.id ? playing!.liked : backend.liked(track);
 
-    return VibeReport(trackId: _serverId(track), outcome: outcome, heard: heard, liked: liked);
+    return VibeReport(trackId: backend.idOf(track), outcome: outcome, heard: heard, liked: liked);
   }
 
-  Future<bool> _serial(Future<bool> Function(bool Function() isCurrent) action) async {
+  /// Runs [action] after the requests before it, with the backend for the scope selected now. It stops applying once
+  /// the session is cleared, VIBE or the scope changes, or the backend's revision moves on.
+  Future<bool> _serial(Future<bool> Function(_VibeBackend backend, bool Function() isCurrent) action) async {
     final request = _requests.current;
-    final revision = _host.connection.sessionRevision;
+    final backend = _backend;
+    final revision = backend.revision;
 
     bool isCurrent() =>
-        _requests.isCurrent(request) && _host._sessionCoordinator._isServerSessionCurrent(revision) && _selected;
+        _requests.isCurrent(request) && _selected && identical(_backend, backend) && backend.isCurrent(revision);
 
     var result = false;
     await _actions.add(() async {
       if (isCurrent()) {
-        result = await action(isCurrent);
+        result = await action(backend, isCurrent);
       }
     });
 
     return result;
   }
-
-  void _end(String sessionId, int? session) {
-    if (session == null || session != _host.connection.sessionRevision || !_host.connection.hasCredential) {
-      return;
-    }
-
-    unawaited(
-      _host.connection
-          .endVibeSession(sessionId, clientId: _clientId)
-          .catchError((Object error) => AppLogger.debug('VIBE session cleanup skipped: $error')),
-    );
-  }
-
-  /// A session the server dropped answers 404, and one whose step moved on answers 409; both start over.
-  static bool _sessionLost(ApiException error) => error.statusCode == 404 || error.statusCode == 409;
-
-  static String _serverId(Track track) => track.serverTrackId ?? track.id;
 }

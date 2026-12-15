@@ -718,6 +718,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  phonolite_vibe:
+    dependency: "direct main"
+    description:
+      path: "packages/phonolite_vibe"
+      relative: true
+    source: path
+    version: "0.1.0"
   platform:
     dependency: transitive
     description:

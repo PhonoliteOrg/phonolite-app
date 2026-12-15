@@ -1,9 +1,11 @@
+import 'package:phonolite_app/data/models/downloads/offline_vibe_vectors.dart';
 import 'package:phonolite_app/data/models/library/album.dart';
 import 'package:phonolite_app/data/models/library/artist.dart';
 import 'package:phonolite_app/data/models/library/track.dart';
 
 class OfflineTrackMetadata {
-  static const int currentSchemaVersion = 6;
+  /// Schema 7 added the optional [vibe] vectors.
+  static const int currentSchemaVersion = 7;
 
   final int schemaVersion;
   final Track track;
@@ -11,12 +13,16 @@ class OfflineTrackMetadata {
   final Artist artist;
   final List<Artist> artists;
 
+  /// The track's VIBE vectors, when its server has them.
+  final OfflineVibeVectors? vibe;
+
   OfflineTrackMetadata({
     required this.schemaVersion,
     required this.track,
     required this.album,
     required this.artist,
     this.artists = const [],
+    this.vibe,
   });
 
   factory OfflineTrackMetadata.fromJson(Map<String, dynamic> json) {
@@ -26,6 +32,7 @@ class OfflineTrackMetadata {
       album: Album.fromJson(Map<String, dynamic>.from(json['album'] as Map? ?? const {})),
       artist: Artist.fromJson(Map<String, dynamic>.from(json['artist'] as Map? ?? const {})),
       artists: _artistsFromJson(json['artists']),
+      vibe: OfflineVibeVectors.fromJson(json['vibe']),
     );
   }
 
@@ -42,6 +49,7 @@ class OfflineTrackMetadata {
       album: album ?? this.album,
       artist: artist ?? this.artist,
       artists: artists ?? this.artists,
+      vibe: vibe,
     );
   }
 
@@ -51,6 +59,7 @@ class OfflineTrackMetadata {
     'album': album.toJson(),
     'artist': artist.toJson(),
     'artists': allArtists.map((artist) => artist.toJson()).toList(),
+    'vibe': vibe?.toJson(),
   };
 }
 

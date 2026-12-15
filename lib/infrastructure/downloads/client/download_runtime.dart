@@ -33,6 +33,9 @@ class _OfflineDownloadActorCore
   static const int _metadataRepairMaxPerRun = 256;
   static const int _maxParallelMetadataRepairs = 4;
 
+  /// How long a track stored without VIBE vectors waits before its metadata is fetched again from a server with VIBE.
+  static const Duration _missingVectorsRetry = Duration(days: 1);
+
   @override
   late final _InterruptedDownloadRecovery _ownerRecovery;
   @override

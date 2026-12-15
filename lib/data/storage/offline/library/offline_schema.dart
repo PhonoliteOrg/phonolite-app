@@ -154,6 +154,9 @@ class _OfflineSchema {
       )
     ''');
     db.execute('CREATE INDEX IF NOT EXISTS idx_offline_metadata_local ON offline_metadata_fragments(local_track_id)');
+    // Schema 14: the track's VIBE vectors from its server, 144 signed bytes, and the model that produced them.
+    _ensureColumn(db, 'offline_metadata_fragments', 'vibe_model', 'TEXT');
+    _ensureColumn(db, 'offline_metadata_fragments', 'vibe_vectors', 'BLOB');
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS download_batches (

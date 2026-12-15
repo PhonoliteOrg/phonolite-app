@@ -39,8 +39,7 @@ class PlaybackControlsController {
 
   static bool shuffleCanStartWithoutTrack(ShuffleMode mode, ActionScope scope) {
     return switch (mode) {
-      ShuffleMode.all || ShuffleMode.custom || ShuffleMode.liked => true,
-      ShuffleMode.vibe => scope == ActionScope.server,
+      ShuffleMode.all || ShuffleMode.custom || ShuffleMode.liked || ShuffleMode.vibe => true,
       ShuffleMode.off || ShuffleMode.artist || ShuffleMode.album || ShuffleMode.currentPlaylist => false,
     };
   }
@@ -62,6 +61,16 @@ class PlaybackControlsController {
     }
 
     return false;
+  }
+
+  /// Checks whether downloaded songs can play VIBE, so the shuffle picker shows the current answer.
+  static Future<void> refreshLocalVibe(AppController controller) async {
+    try {
+      await controller.refreshLocalVibeShuffle();
+    } on Object catch (err, stack) {
+      // The picker then shows the last answer; VIBE explains itself if it cannot start.
+      developer.log('Failed to check VIBE for downloaded songs', name: 'NowPlayingBar', error: err, stackTrace: stack);
+    }
   }
 
   static void warmShuffleLikedState(
@@ -146,7 +155,13 @@ class PlaybackControlsController {
       ShuffleMode.custom => serverScope ? customEnabled : downloadedEnabled && customEnabled,
       ShuffleMode.liked => likedEnabled,
       ShuffleMode.currentPlaylist => currentPlaylistEnabled,
-      ShuffleMode.vibe => serverScope && controller.vibeShuffleAvailable,
+      ShuffleMode.vibe => serverScope ? controller.vibeShuffleAvailable : controller.localVibeShuffleAvailable,
     };
   }
+
+  /// Why the VIBE row is disabled in [scope], or null when it is enabled or the reason is self-evident.
+  static String? vibeUnavailableReason(AppController controller, ActionScope scope) =>
+      scope == ActionScope.local && !controller.localVibeShuffleAvailable
+      ? 'Needs downloaded songs from a server with VIBE'
+      : null;
 }

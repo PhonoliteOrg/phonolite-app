@@ -48,9 +48,9 @@ class _PlaybackCoordinator {
         return;
       }
 
-      if (_playbackState.shuffleMode == ShuffleMode.vibe && _playbackState.shuffleScope == ActionScope.server) {
+      if (_playbackState.shuffleMode == ShuffleMode.vibe) {
         await _host._vibeCoordinator.next(finished: fromAutoAdvance);
-        // A server that turned VIBE off ends it; the queue that was playing then moves on.
+        // VIBE that can no longer play, such as on a server that turned it off, ends; the queue then moves on.
         if (_playbackState.shuffleMode == ShuffleMode.vibe) {
           return;
         }
@@ -134,7 +134,7 @@ class _PlaybackCoordinator {
         return;
       }
 
-      if (_playbackState.shuffleMode == ShuffleMode.vibe && _playbackState.shuffleScope == ActionScope.server) {
+      if (_playbackState.shuffleMode == ShuffleMode.vibe) {
         await _host._vibeCoordinator.previous();
 
         return;
@@ -301,7 +301,7 @@ class _PlaybackCoordinator {
     }
 
     _host._resumeCoordinator.modeChanged();
-    if (mode == ShuffleMode.vibe && nextScope == ActionScope.server && _playbackState.track != null) {
+    if (mode == ShuffleMode.vibe && _playbackState.track != null) {
       // The session starts from the playing song now, so its first pick can be prepared for gapless playback.
       unawaited(
         _host._vibeCoordinator.ensure(play: false).catchError((Object error) {

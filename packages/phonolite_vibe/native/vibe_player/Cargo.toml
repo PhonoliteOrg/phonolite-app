@@ -1,0 +1,12 @@
+[package]
+name = "phonolite_vibe"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+# A copy of the server's picker crate: see vendor/README.md.
+vibe_picker = { path = "vendor/vibe_picker" }
