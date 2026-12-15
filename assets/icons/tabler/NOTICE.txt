@@ -2,8 +2,9 @@ Tabler Icons
 Source: https://github.com/tabler/tabler-icons
 License: MIT; see LICENSE.
 
-These SVGs contain the app's Tabler icons and Phonolite variants. Flutter loads
-them through lib/ui/shared/design_system/icons/svg_asset_icon.dart.
+These SVGs contain the app's Tabler icons and Phonolite variants. They are the
+source artwork for assets/icons/PhonoliteIcons.ttf, which tools/build_icon_font.py
+compiles; Flutter paints them through lib/ui/shared/design_system/icons/svg_asset_icon.dart.
 
 playlist.svg                Playlists navigation
 playlist-add.svg            Add to playlist

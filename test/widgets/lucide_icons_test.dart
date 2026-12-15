@@ -4,19 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/lucide_checkbox.dart';
 import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icons.dart';
 
+import '../support/widget_test_helpers.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   // Loading a font tells the framework the system fonts changed, and every laid-out text then schedules a frame to
   // lay itself out again. Loading it before any widget exists leaves no frame pending when a test ends.
-  setUpAll(() async {
-    final fontData = await rootBundle.load(
-      'assets/icons/lucide/PhonoliteLucide.ttf',
-    );
-    final loader = FontLoader(PhonoliteIcons.fontFamily)
-      ..addFont(Future.value(fontData));
-    await loader.load();
-  });
+  setUpAll(loadBundledFonts);
 
   testWidgets('Lucide glyphs and license load from the bundled assets', (
     tester,

@@ -16,7 +16,6 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.9
-  flutter_svg: ^2.3.2
   ffi: ^2.2.0
   phonolite_opus:
     path: packages/phonolite_opus
@@ -53,6 +52,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_svg: ^2.3.2
   flutter_launcher_icons: ^0.14.4
 
 dependency_overrides:
@@ -65,16 +65,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
-    - assets/icons/lucide/
-    - assets/icons/phonolite/
-    - assets/icons/tabler/
+    - assets/icons/lucide/LICENSE
+    - assets/icons/tabler/LICENSE
     - assets/images/phonolite-logo-nobackground.png
     - assets/images/phonolite-logo.png
     - assets/images/phonolite-tray.ico
   fonts:
-    - family: PhonoliteLucide
+    - family: PhonoliteIcons
       fonts:
-        - asset: assets/icons/lucide/PhonoliteLucide.ttf
+        - asset: assets/icons/PhonoliteIcons.ttf
     - family: Poppins
       fonts:
         - asset: assets/fonts/Poppins-Regular.ttf

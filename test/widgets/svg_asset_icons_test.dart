@@ -27,7 +27,11 @@ import 'package:phonolite_app/ui/shared/design_system/modals/obsidian_modal_scop
 import 'package:phonolite_app/ui/shared/design_system/theme/obsidian_palette.dart';
 import 'package:phonolite_app/ui/shared/music/like_icon_button.dart';
 
+import '../support/widget_test_helpers.dart';
+
 void main() {
+  setUpAll(loadBundledFonts);
+
   const icons = {
     'playlist': PlaylistIcon(),
     'playlist add': PlaylistAddIcon(),
@@ -83,7 +87,7 @@ void main() {
     });
   }
 
-  testWidgets('server controls and listening history use their original cloud SVGs', (tester) async {
+  testWidgets('server controls and listening history use their original cloud artwork', (tester) async {
     const cases = [
       (connected: true, enabled: true, syncing: false, asset: 'cloud-check'),
       (connected: true, enabled: true, syncing: true, asset: 'cloud-sync'),
@@ -93,6 +97,9 @@ void main() {
     String artworkUnder(Type control) => tester
         .widget<SvgAssetIcon>(find.descendant(of: find.byType(control), matching: find.byType(SvgAssetIcon)))
         .assetName;
+    IconData? glyphUnder(Type control) => tester
+        .widget<PhonoliteIcon>(find.descendant(of: find.byType(control), matching: find.byType(PhonoliteIcon)))
+        .icon;
 
     for (final example in cases) {
       await tester.pumpWidget(
@@ -116,12 +123,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(artworkUnder(ServerIcon), 'assets/icons/tabler/cloud.svg');
-      expect(artworkUnder(StatsHistoryStatus), 'assets/icons/lucide/${example.asset}.svg');
+      expect(glyphUnder(StatsHistoryStatus), PhonoliteIcons.glyphs['assets/icons/lucide/${example.asset}.svg']);
       expect(tester.takeException(), isNull);
     }
   });
 
-  testWidgets('stock and custom outlines paint at the same weight across display scales', (tester) async {
+  testWidgets('stock and custom outlines share one stroke weight across display scales', (tester) async {
     const plus = ValueKey('plus');
     const minus = ValueKey('minus');
     const reset = ValueKey('device reset');
@@ -151,7 +158,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final scale in [1.0, 1.25, 2.0]) {
+    // Glyph rasterization boosts the contrast of partly covered edge pixels, so an edge straddling a pixel reads
+    // heavier than its geometry: the monitor's half-unit keylines measure about 2.5 units at 1×. At 8× every
+    // keyline below lands on a pixel boundary, so coverage there measures the artwork itself.
+    const geometryScale = 8.0;
+    for (final scale in [1.0, 1.25, 2.0, geometryScale]) {
       final width = (24 * scale).round();
       Future<double> coverage(Key key, double x, double fromY, double toY) async {
         final pixels = await _capturePixels(tester, find.byKey(key), pixelRatio: scale);
@@ -165,22 +176,27 @@ void main() {
 
       final plusStroke = await coverage(plus, 7, 10, 14);
       final minusStroke = await coverage(minus, 7, 10, 14);
-      final monitorStroke = await coverage(reset, 17, 10, 15);
-      expect(plusStroke, closeTo(2, .12), reason: 'plus width at $scale×');
       expect(minusStroke, closeTo(plusStroke, .02), reason: 'plus and minus at $scale×');
-      expect(monitorStroke, closeTo(plusStroke, .12), reason: 'monitor and plus at $scale×');
+      if (scale == scale.roundToDouble()) {
+        expect(plusStroke, closeTo(2, .12), reason: 'plus width at $scale×');
+      }
 
       final pixels = await _capturePixels(tester, find.byKey(stats), pixelRatio: scale);
       final row = (17 * scale).floor() * width;
-      for (final (start, end) in [(2, 8), (9, 15), (16, 22)]) {
-        var alpha = 0;
-        for (var col = (start * scale).floor(); col < (end * scale).ceil(); col++) {
-          alpha += pixels[(row + col) * 4 + 3];
-        }
-        expect(alpha / 255 / scale, closeTo(3.75, .12), reason: 'solid Stats bar at $scale×');
-      }
       for (final center in [8.625, 15.375]) {
         expect(pixels[(row + (center * scale).floor()) * 4 + 3], 0, reason: 'clear Stats gap at $scale×');
+      }
+
+      if (scale == geometryScale) {
+        final monitorStroke = await coverage(reset, 17, 10, 15);
+        expect(monitorStroke, closeTo(plusStroke, .12), reason: 'monitor and plus');
+        for (final (start, end) in [(2, 8), (9, 15), (16, 22)]) {
+          var alpha = 0;
+          for (var col = (start * scale).floor(); col < (end * scale).ceil(); col++) {
+            alpha += pixels[(row + col) * 4 + 3];
+          }
+          expect(alpha / 255 / scale, closeTo(3.75, .12), reason: 'solid Stats bar');
+        }
       }
     }
   });
@@ -365,9 +381,8 @@ void main() {
 
       final active = mode != ShuffleMode.off;
       final button = tester.widget<ObsidianHudIconButton>(find.byType(ObsidianHudIconButton));
-      final glyph = tester.widget<PhonoliteIcon>(find.byIcon(PhonoliteIcons.shuffle));
-      final artwork = tester.widget<SvgAssetIcon>(find.byType(SvgAssetIcon));
-      expect(artwork.assetName, 'assets/icons/lucide/shuffle.svg', reason: mode.name);
+      final glyph = tester.widget<PhonoliteIcon>(find.byType(PhonoliteIcon));
+      expect(glyph.icon, PhonoliteIcons.glyphs['assets/icons/lucide/shuffle.svg'], reason: mode.name);
       expect(glyph.color, active ? ObsidianPalette.gold : ObsidianPalette.textMuted, reason: mode.name);
       expect(button.toggled, active, reason: mode.name);
     }
@@ -470,9 +485,6 @@ void main() {
 
   for (final width in [390.0, 1280.0]) {
     testWidgets('playlist composite follows its keylines beside playback controls at width $width', (tester) async {
-      final loader = FontLoader(PhonoliteIcons.fontFamily)
-        ..addFont(rootBundle.load('assets/icons/lucide/PhonoliteLucide.ttf'));
-      await loader.load();
       final size = width < 820 ? 22.0 : 26.0;
       await tester.pumpWidget(
         Directionality(

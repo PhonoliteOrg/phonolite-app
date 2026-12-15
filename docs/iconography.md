@@ -88,15 +88,16 @@ Check both parts at the smallest shipped size and against the plain base. At **1
 
 Keep glyph size and target size independent. The Flutter playback HUD uses **22** logical pixels for compact icons, **24** for the command row and expanded touch controls, and **32** for expanded desktop icons, before applicable UI scaling. Touch targets are at least **48 × 48** and HUD buttons use **8** units of padding. `ObsidianNavIcon` defaults to a **32**-unit icon in a **52**-unit control before scaling and clamps the target to at least **48**. The Windows caption uses **14**-unit glyphs. Keep the existing control sizes when editing vectors.
 
-Put the accessible name and toggle or selected state on the interactive control. In Flutter, `SvgAssetIcon` inherits icon theme color, size, opacity, and shadows and excludes the artwork from semantics. On the web, put the label on the button or link and use `aria-hidden="true"` and `focusable="false"` on its decorative inline SVG. Keep direction-aware back and forward navigation mirrored where the control already supports RTL. Playback skip icons represent time and retain their direction.
+Put the accessible name and toggle or selected state on the interactive control. In Flutter, `PhonoliteIcon` and `SvgAssetIcon` inherit icon theme color, size, opacity, and shadows and exclude the artwork from semantics. On the web, put the label on the button or link and use `aria-hidden="true"` and `focusable="false"` on its decorative inline SVG. Keep direction-aware back and forward navigation mirrored where the control already supports RTL. Playback skip icons represent time and retain their direction.
 
 ### Flutter stroke weight at display size
 
-- Render stock UI glyphs through [PhonoliteIcon](../lib/ui/shared/design_system/icons/phonolite_icon.dart) and custom artwork through [SvgAssetIcon](../lib/ui/shared/design_system/icons/svg_asset_icon.dart). Both use the bundled SVGs. The `IconData` value identifies an icon for callers and the bundled font remains available for compatibility.
+- Render stock UI glyphs through [PhonoliteIcon](../lib/ui/shared/design_system/icons/phonolite_icon.dart) and custom artwork through [SvgAssetIcon](../lib/ui/shared/design_system/icons/svg_asset_icon.dart). Both paint glyphs from `assets/icons/PhonoliteIcons.ttf`, which [build_icon_font.py](../tools/build_icon_font.py) compiles from every bundled SVG with its geometry unchanged. Impeller antialiases vector paths with 4× MSAA only, which leaves stepped edges at 1×, while glyphs get full coverage antialiasing on every renderer.
 - Match the **glyph box size and layout scale** for peers in a row, action group, or state transition. At 24 logical pixels all ordinary outlines are 2 logical pixels thick. At 32 they are about 2.67. Give larger or smaller groups a shared size based on role. Keep tap target padding independent of the glyph box.
-- Align the paint origin of untransformed Flutter SVGs to the nearest physical pixel. Apply the correction to the artwork and its shadow together so controls keep their layout and hit targets. Scaled and rotated icons follow their parent transform.
+- Align the paint origin of untransformed Flutter icons to the nearest physical pixel. Apply the correction to the artwork and its shadow together so controls keep their layout and hit targets. Scaled and rotated icons follow their parent transform.
 - Use the same base and badge weight in every outline family. The download progress ring uses the same `glyph size / 12` stroke as the surrounding status artwork. Filled playback symbols, solid details, and Windows caption glyphs use the geometry specified for their role.
 - Verify straight strokes by comparing their alpha coverage across the stroke at the actual glyph size. Check 1×, 1.25×, and 2×. At fractional scales the coverage may land on different pixels, so use the total coverage across adjacent pixels to compare widths.
+- Glyph rasterization boosts the contrast of partly covered edge pixels, so a stroke that straddles pixels reads heavier than its geometry. A 2-unit stroke on half-unit keylines, such as the monitor badge, measures about **2.5 px** at 24 px and 1×. Compare weights between strokes with the same pixel alignment, and measure the artwork's own geometry at a scale where its keylines land on whole pixels, such as 8×.
 
 ## Flutter icon families
 
@@ -106,7 +107,7 @@ Put the accessible name and toggle or selected state on the interactive control.
 | Download actions | Give the status and the action separate glyphs. Download uses the download arrow, Continue uses play, Retry uses reload, Remove uses the shared trash glyph, and Cancel uses a plain cross. A completed download keeps its check when a Remove action is available. |
 | Destructive actions | Use `PhonoliteIcons.trash2` for deleting content. Use the shared danger foreground for enabled destructive controls in inline actions, button labels, and menus. Hover and focus preserve the danger color. Disabled controls use the muted foreground. |
 | Playback toggles | Repeat-one adds a **1** inside the loop. Shuffle uses the same [Lucide crossing arrows](../assets/icons/lucide/shuffle.svg) in every mode. Active Shuffle uses the selected foreground and glow, and the control exposes the current mode in its accessible label. |
-| Like | Use the same centered path for outline and filled hearts. The [LikeIcon](../lib/ui/shared/music/like_icon.dart) renders both states as SVGs so their painted center stays fixed during a toggle. |
+| Like | Use the same centered path for outline and filled hearts. The [LikeIcon](../lib/ui/shared/music/like_icon.dart) renders both states from the same artwork family so their painted center stays fixed during a toggle. |
 | Cloud | Use the Tabler cloud for server controls. Listening history uses the bundled Lucide cloud for import and the original `cloud-check`, `cloud-sync`, and `cloud-off` vectors for status. |
 | Windows caption | Use a dedicated **14 × 14** grid with a **1.5-unit** stroke and a common **10-unit painted width**. Keep at least one fully covered physical pixel across straight strokes at common Windows display scales. Maximize, Restore, and Close share a 10 × 10 footprint. Minimize centers a single horizontal line. |
 
@@ -114,90 +115,90 @@ Put the accessible name and toggle or selected state on the interactive control.
 
 ### Lucide
 
-The app bundles **78 SVGs** and **72 font glyphs** from the local Lucide set. All SVGs use the 24-unit canvas and 2-unit outline. `heart-filled` uses the same vector as `heart` with a filled interior. `tag` has a filled dot.
+The app bundles **78 SVGs** from the local Lucide set and compiles each into the icon font. All SVGs use the 24-unit canvas and 2-unit outline. `heart-filled` uses the same vector as `heart` with a filled interior. `tag` has a filled dot.
 
-The table gives the approximate **painted width × height** at a 24-unit SVG artboard or a 24-unit font em, including stroke and caps. The font widths are measured from the bundled outlines, whose bounds are centered on the square advance cell. An em dash indicates an SVG without a corresponding font glyph.
+The table gives the approximate **painted width × height** on the 24-unit artboard, including stroke and caps. Glyphs keep these extents and positions because the font maps each viewBox onto its em square.
 
-| Asset | SVG | Font |
-| --- | ---: | ---: |
-| `activity` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `antenna` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `arrow-left-right` | 18.0 × 20.0 | 18.0 × 20.0 |
-| `audio-lines` | 22.0 × 20.0 | 22.0 × 20.0 |
-| `bookmark` | 16.0 × 20.0 | 16.0 × 20.0 |
-| `chart-no-axes-column` | 16.0 × 20.0 | 16.0 × 20.0 |
-| `chart-pie` | 22.0 × 21.9 | 21.9 × 21.9 |
-| `check` | 18.0 × 13.0 | 18.0 × 13.0 |
-| `chevron-down` | 14.0 × 8.0 | 14.0 × 8.0 |
-| `chevron-left` | 8.0 × 14.0 | 8.0 × 14.0 |
-| `chevron-right` | 8.0 × 14.0 | 8.0 × 14.0 |
-| `circle-alert` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `circle-arrow-down` | 22.0 × 22.0 | — |
-| `circle-check` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `circle-dot` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `circle-pause` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `circle-x` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `circle` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `clock` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `cloud-check` | 22.0 × 19.5 | 22.0 × 19.5 |
-| `cloud-off` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `cloud-sync` | 21.9 × 21.0 | 22.0 × 21.0 |
-| `cloud` | 22.0 × 16.0 | 22.0 × 16.0 |
-| `copy-check` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `copy` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `database` | 20.0 × 22.0 | 20.0 × 22.0 |
-| `disc-3` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `download` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `ellipsis-vertical` | 4.0 × 18.0 | 4.0 × 18.0 |
-| `ellipsis` | 18.0 × 4.0 | 18.0 × 4.0 |
-| `folder` | 22.0 × 19.0 | 22.0 × 19.0 |
-| `gauge` | 22.0 × 17.0 | 22.0 × 17.0 |
-| `heart-filled` | 22.0 × 19.0 | — |
-| `heart` | 22.0 × 19.0 | 22.0 × 19.0 |
-| `hourglass` | 16.0 × 22.0 | 16.0 × 22.0 |
-| `image-plus` | 21.0 × 21.0 | 21.0 × 21.0 |
-| `inbox` | 22.0 × 18.0 | 22.0 × 18.0 |
-| `layers-arrow-down` | 22.0 × 22.0 | — |
-| `library-big` | 19.5 × 20.0 | — |
-| `list-minus` | 20.0 × 16.0 | 20.0 × 16.0 |
-| `list-music` | 20.0 × 16.0 | 20.0 × 16.0 |
-| `list-plus` | 20.0 × 16.0 | 20.0 × 16.0 |
-| `list-x` | 19.5 × 16.0 | 19.5 × 16.0 |
-| `lock-keyhole` | 20.0 × 22.0 | 20.0 × 22.0 |
-| `log-in` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `log-out` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `mic-vocal` | 18.2 × 22.0 | 18.2 × 22.0 |
-| `music` | 20.0 × 20.0 | 20.0 × 19.9 |
-| `notebook-pen` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `pause` | 16.0 × 20.0 | 16.0 × 20.0 |
-| `pencil` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `play` | 18.0 × 20.0 | 18.0 × 20.0 |
-| `plus` | 16.0 × 16.0 | 16.0 × 16.0 |
-| `receipt-text` | 18.0 × 22.0 | 18.0 × 22.0 |
-| `refresh-cw` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `repeat` | 20.0 × 22.0 | 20.0 × 22.0 |
-| `rotate-ccw` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `rows-3` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `search` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `settings` | 19.9 × 22.0 | 19.9 × 22.0 |
-| `shuffle` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `skip-back` | 20.0 × 18.0 | 20.0 × 18.0 |
-| `skip-forward` | 20.0 × 18.0 | 20.0 × 18.0 |
-| `speaker` | 18.0 × 22.0 | 18.0 × 22.0 |
-| `square-check` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `square-power` | 20.0 × 20.0 | — |
-| `square` | 20.0 × 20.0 | 20.0 × 20.0 |
-| `star` | 22.0 × 21.1 | 22.0 × 21.1 |
-| `tag` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `trash-2` | 20.0 × 22.0 | 20.0 × 22.0 |
-| `trash` | 20.0 × 22.0 | 20.0 × 22.0 |
-| `user-round` | 18.0 × 20.0 | 18.0 × 20.0 |
-| `users-round` | 22.0 × 20.0 | 22.0 × 20.0 |
-| `users` | 22.0 × 20.0 | 22.0 × 20.0 |
-| `volume-2` | 22.0 × 18.0 | 22.0 × 18.0 |
-| `volume-x` | 22.0 × 18.0 | — |
-| `wifi-off` | 22.0 × 22.0 | 22.0 × 22.0 |
-| `x` | 14.0 × 14.0 | 14.0 × 14.0 |
+| Asset | Painted W × H |
+| --- | ---: |
+| `activity` | 22.0 × 22.0 |
+| `antenna` | 22.0 × 22.0 |
+| `arrow-left-right` | 18.0 × 20.0 |
+| `audio-lines` | 22.0 × 20.0 |
+| `bookmark` | 16.0 × 20.0 |
+| `chart-no-axes-column` | 16.0 × 20.0 |
+| `chart-pie` | 22.0 × 21.9 |
+| `check` | 18.0 × 13.0 |
+| `chevron-down` | 14.0 × 8.0 |
+| `chevron-left` | 8.0 × 14.0 |
+| `chevron-right` | 8.0 × 14.0 |
+| `circle-alert` | 22.0 × 22.0 |
+| `circle-arrow-down` | 22.0 × 22.0 |
+| `circle-check` | 22.0 × 22.0 |
+| `circle-dot` | 22.0 × 22.0 |
+| `circle-pause` | 22.0 × 22.0 |
+| `circle-x` | 22.0 × 22.0 |
+| `circle` | 22.0 × 22.0 |
+| `clock` | 22.0 × 22.0 |
+| `cloud-check` | 22.0 × 19.5 |
+| `cloud-off` | 22.0 × 22.0 |
+| `cloud-sync` | 21.9 × 21.0 |
+| `cloud` | 22.0 × 16.0 |
+| `copy-check` | 22.0 × 22.0 |
+| `copy` | 22.0 × 22.0 |
+| `database` | 20.0 × 22.0 |
+| `disc-3` | 22.0 × 22.0 |
+| `download` | 20.0 × 20.0 |
+| `ellipsis-vertical` | 4.0 × 18.0 |
+| `ellipsis` | 18.0 × 4.0 |
+| `folder` | 22.0 × 19.0 |
+| `gauge` | 22.0 × 17.0 |
+| `heart-filled` | 22.0 × 19.0 |
+| `heart` | 22.0 × 19.0 |
+| `hourglass` | 16.0 × 22.0 |
+| `image-plus` | 21.0 × 21.0 |
+| `inbox` | 22.0 × 18.0 |
+| `layers-arrow-down` | 22.0 × 22.0 |
+| `library-big` | 19.5 × 20.0 |
+| `list-minus` | 20.0 × 16.0 |
+| `list-music` | 20.0 × 16.0 |
+| `list-plus` | 20.0 × 16.0 |
+| `list-x` | 19.5 × 16.0 |
+| `lock-keyhole` | 20.0 × 22.0 |
+| `log-in` | 20.0 × 20.0 |
+| `log-out` | 20.0 × 20.0 |
+| `mic-vocal` | 18.2 × 22.0 |
+| `music` | 20.0 × 20.0 |
+| `notebook-pen` | 22.0 × 22.0 |
+| `pause` | 16.0 × 20.0 |
+| `pencil` | 22.0 × 22.0 |
+| `play` | 18.0 × 20.0 |
+| `plus` | 16.0 × 16.0 |
+| `receipt-text` | 18.0 × 22.0 |
+| `refresh-cw` | 20.0 × 20.0 |
+| `repeat` | 20.0 × 22.0 |
+| `rotate-ccw` | 20.0 × 20.0 |
+| `rows-3` | 20.0 × 20.0 |
+| `search` | 20.0 × 20.0 |
+| `settings` | 19.9 × 22.0 |
+| `shuffle` | 22.0 × 22.0 |
+| `skip-back` | 20.0 × 18.0 |
+| `skip-forward` | 20.0 × 18.0 |
+| `speaker` | 18.0 × 22.0 |
+| `square-check` | 20.0 × 20.0 |
+| `square-power` | 20.0 × 20.0 |
+| `square` | 20.0 × 20.0 |
+| `star` | 22.0 × 21.1 |
+| `tag` | 22.0 × 22.0 |
+| `trash-2` | 20.0 × 22.0 |
+| `trash` | 20.0 × 22.0 |
+| `user-round` | 18.0 × 20.0 |
+| `users-round` | 22.0 × 20.0 |
+| `users` | 22.0 × 20.0 |
+| `volume-2` | 22.0 × 18.0 |
+| `volume-x` | 22.0 × 18.0 |
+| `wifi-off` | 22.0 × 22.0 |
+| `x` | 14.0 × 14.0 |
 
 ### Tabler and Phonolite variants
 
@@ -219,7 +220,7 @@ The playlist and list-action SVGs share bars at `y=3, 8.25, 13.5`. Their 5.25-un
 
 ### Phonolite SVG assets
 
-[The Phonolite SVG directory](../assets/icons/phonolite) contains the app’s local badge artwork. Flutter draws these SVGs alongside the stock Lucide SVGs. The font column above describes the bundled compatibility glyphs.
+[The Phonolite SVG directory](../assets/icons/phonolite) contains the app’s local badge artwork. Flutter paints it from the icon font alongside the stock Lucide artwork.
 
 | Asset | Painted W × H | Use |
 | --- | ---: | --- |
@@ -269,11 +270,11 @@ Use the existing logo proportions, fills, and transparency for launchers, trays,
 
 ## Editing and verification
 
-1. Find the live renderer first. [PhonoliteIcon](../lib/ui/shared/design_system/icons/phonolite_icon.dart) routes stock icon identifiers to bundled SVGs. [SvgAssetIcon](../lib/ui/shared/design_system/icons/svg_asset_icon.dart) loads explicit variants. Edit the corresponding SVG and check it in its live control.
-2. Keep the version and license notices with vendored artwork. [The Lucide manifest](../assets/icons/lucide/manifest.json) maps the font and platform exports. [The vendor script](../tools/vendor_lucide.py) copies the pinned upstream SVGs, subsets the upstream font, and generates the Dart identifiers and SVG lookup. Keep custom artwork outside the overwrite path or make the override explicit in the generator. The iOS renderer consumes the local SVG paths. Android XML comes from the vendor script, which sets stroke width and cap/join itself.
+1. Find the live renderer first. [PhonoliteIcon](../lib/ui/shared/design_system/icons/phonolite_icon.dart) paints stock icon identifiers and [SvgAssetIcon](../lib/ui/shared/design_system/icons/svg_asset_icon.dart) paints explicit variants, both from the icon font. Edit the corresponding SVG, run `python tools/build_icon_font.py` and `dart format lib/ui/shared/design_system/icons/phonolite_icons.dart`, and check it in its live control.
+2. Keep the version and license notices with vendored artwork. [The Lucide manifest](../assets/icons/lucide/manifest.json) maps the platform exports. [The vendor script](../tools/vendor_lucide.py) copies the pinned upstream SVGs and then runs [the font build](../tools/build_icon_font.py), which compiles every SVG under `assets/icons/` and generates the Dart identifiers and glyph lookup. Keep custom artwork outside the overwrite path or make the override explicit in the generator, as `heart` does. The iOS renderer consumes the local SVG paths. Android XML comes from the vendor script, which sets stroke width and cap/join itself.
 3. Compare at the actual control sizes before and after. Inspect **12–18** for dense web controls and window captions, **22/26** for the playback HUD, and **32** for navigation and CarPlay. Check the painted center, negative space, and clipping at **1× and 2×**. Compare same-role pairs and state variants side by side, including light/dark and disabled states where the surface supports them.
-4. For implementation changes, run the focused Flutter widget tests below from the app repository. They cover glyph centering, theme tint and opacity, heart fill, playlist alignment, and accessible checkbox behavior. Inspect the server CSS cascade and any regenerated native assets for the same vector change.
+4. For implementation changes, run the focused Flutter widget tests below from the app repository. They cover each glyph's match with its SVG, theme tint and opacity, heart fill, playlist alignment, and accessible checkbox behavior. Inspect the server CSS cascade and any regenerated native assets for the same vector change.
 
 ```sh
-flutter test --no-pub test/widgets/lucide_icon_alignment_test.dart test/widgets/lucide_icons_test.dart test/widgets/svg_asset_icons_test.dart
+flutter test --no-pub test/widgets/icon_font_glyphs_test.dart test/widgets/lucide_icons_test.dart test/widgets/svg_asset_icons_test.dart
 ```

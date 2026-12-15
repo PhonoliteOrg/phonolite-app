@@ -8,7 +8,7 @@ import 'package:phonolite_app/ui/features/playback/widgets/components/playback_c
 import 'package:phonolite_app/ui/features/playback/widgets/components/playback_expanded_controls.dart';
 import 'package:phonolite_app/ui/features/playback/widgets/now_playing_bar.dart';
 import 'package:phonolite_app/ui/shared/design_system/controls/marquee_text.dart';
-import 'package:phonolite_app/ui/shared/design_system/icons/svg_asset_icon.dart';
+import 'package:phonolite_app/ui/shared/design_system/icons/phonolite_icon.dart';
 import 'package:phonolite_app/ui/shared/music/like_icon_button.dart';
 
 import '../support/widget_test_helpers.dart';
@@ -41,7 +41,7 @@ void main() {
         expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
       }
 
-      final outlines = find.byType(SvgAssetIcon);
+      final outlines = find.byType(PhonoliteIcon);
       expect(outlines, findsNWidgets(5));
       expect(outlines.evaluate().map((icon) => tester.getSize(find.byWidget(icon.widget))).toSet(), {
         const Size.square(24),
@@ -90,7 +90,7 @@ void main() {
         ),
       );
 
-      final outlines = find.byType(SvgAssetIcon);
+      final outlines = find.byType(PhonoliteIcon);
       expect(outlines, findsNWidgets(5));
       final paintedWidths = outlines.evaluate().map((icon) {
         final box = tester.renderObject<RenderBox>(find.byWidget(icon.widget));
