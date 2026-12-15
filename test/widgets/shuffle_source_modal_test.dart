@@ -224,7 +224,6 @@ void main() {
       await _pump(tester, controller, 390, 1);
       await _open(tester);
       expect(_option(tester, 'VIBE').enabled, isTrue);
-      expect(find.text(_vibeReason), findsNothing);
       await _switchTo(tester, ActionScope.server);
       expect(_option(tester, 'VIBE').enabled, isFalse);
       await _switchTo(tester, ActionScope.local);
@@ -247,10 +246,8 @@ void main() {
       await _pump(tester, controller, 390, 1);
       await _open(tester);
       expect(_option(tester, 'VIBE').enabled, isTrue);
-      expect(find.text(_vibeReason), findsNothing);
       await _switchTo(tester, ActionScope.local);
       expect(_option(tester, 'VIBE').enabled, isFalse);
-      expect(find.text(_vibeReason), findsOneWidget);
       await _switchTo(tester, ActionScope.server);
       await _choose(tester, 'VIBE');
       expect(controller.selections.last, (mode: ShuffleMode.vibe, scope: ActionScope.server));
@@ -363,7 +360,6 @@ final _track = Track(
   inPlaylists: false,
 );
 
-const _vibeReason = 'Needs downloaded songs from a server with VIBE';
 
 class _Controller extends AppController {
   _Controller(

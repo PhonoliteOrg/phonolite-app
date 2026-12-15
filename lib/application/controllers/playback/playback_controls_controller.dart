@@ -158,10 +158,4 @@ class PlaybackControlsController {
       ShuffleMode.vibe => serverScope ? controller.vibeShuffleAvailable : controller.localVibeShuffleAvailable,
     };
   }
-
-  /// Why the VIBE row is disabled in [scope], or null when it is enabled or the reason is self-evident.
-  static String? vibeUnavailableReason(AppController controller, ActionScope scope) =>
-      scope == ActionScope.local && !controller.localVibeShuffleAvailable
-      ? 'Needs downloaded songs from a server with VIBE'
-      : null;
 }

@@ -95,9 +95,6 @@ Future<void> playbackShowShuffleModal(BuildContext context, {required ShuffleMod
                         return PlaybackPickerOption(
                           enabled: enabled,
                           title: playbackShuffleLabel(mode),
-                          subtitle: mode == ShuffleMode.vibe && !enabled
-                              ? PlaybackControlsController.vibeUnavailableReason(controller, scope)
-                              : null,
                           value: (mode: mode, scope: scope),
                           isSelected: selected,
                         );
