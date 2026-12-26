@@ -198,7 +198,7 @@ class _FileAudioSource {
         _recoveryCheckpoint ??= _nextPresentationFrame;
         _healthySince = null;
         try {
-          decoder = await _replaceDecoder(decoder, _nextPresentationFrame);
+          decoder = await _repairDecoder(decoder, _nextPresentationFrame);
         } on Object catch (_) {
           if (!_host._isActive || generation != _host._seekRequestGeneration) {
             failedDecoder = true;
@@ -252,6 +252,21 @@ class _FileAudioSource {
     }
   }
 
+  /// Repeats a failed reopening for as long as accepted audio covers it.
+  Future<AudioFileDecoder> _repairDecoder(AudioFileDecoder previous, int frame) async {
+    final generation = _host._seekRequestGeneration;
+
+    while (true) {
+      try {
+        return await _replaceDecoder(previous, frame);
+      } on AudioFileTransportFailure {
+        if (!_host._hasAudibleReserve || !_host._isActive || generation != _host._seekRequestGeneration) {
+          rethrow;
+        }
+      }
+    }
+  }
+
   Future<AudioFileDecoder> _replaceDecoder(AudioFileDecoder previous, int frame, {bool resetBudget = false}) async {
     final generation = _host._seekRequestGeneration;
     final expected = _sourceFormat!;
@@ -261,21 +276,26 @@ class _FileAudioSource {
     final remaining = resetBudget ? AudioRecoveryPolicy.budget : previous.recoveryRemaining;
     final attempts = resetBudget ? 0 : previous.recoveryAttempts;
     _host._log('Original source repair: frame=$frame attempts=$attempts remaining_ms=${remaining.inMilliseconds}.');
-    if (remaining <= Duration.zero || attempts >= AudioRecoveryPolicy.maximumAttempts) {
+    // A decoder that already closed reports no remaining budget, so its later reopenings take this path too.
+    final exhausted = remaining <= Duration.zero || attempts >= AudioRecoveryPolicy.maximumAttempts;
+    if (exhausted && !_host._hasAudibleReserve) {
       throw TimeoutException('Original audio connection recovery exhausted.', AudioRecoveryPolicy.budget);
     }
-    final delay = resetBudget ? Duration.zero : _recoveryPolicy.retryDelay(attempts);
+
+    final delay = resetBudget
+        ? Duration.zero
+        : _recoveryPolicy.retryDelay(exhausted ? AudioRecoveryPolicy.maximumAttempts : attempts);
     final waiting = Stopwatch()..start();
     if (delay > Duration.zero) {
-      await Future<void>.delayed(delay < remaining ? delay : remaining);
+      await Future<void>.delayed(exhausted || delay < remaining ? delay : remaining);
     }
     if (!_host._isActive || generation != _host._seekRequestGeneration) {
       throw StateError('Original recovery was superseded.');
     }
     final replacement = await previous.replacementAtFrame(
       frame,
-      remaining: remaining - waiting.elapsed,
-      attemptsRemaining: AudioRecoveryPolicy.maximumAttempts - attempts,
+      remaining: exhausted ? AudioRecoveryPolicy.budget : remaining - waiting.elapsed,
+      attemptsRemaining: exhausted ? 1 : AudioRecoveryPolicy.maximumAttempts - attempts,
       onCreated: (replacement) {
         _host._fileDecoder = replacement;
         replacement.notifyNetworkChange(_routeGeneration);

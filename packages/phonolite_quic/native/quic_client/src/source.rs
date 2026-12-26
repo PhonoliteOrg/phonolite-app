@@ -30,6 +30,9 @@ pub struct SourceHandle {
     error: String,
     error_code: i32,
     route_generation: u64,
+    /// The connection was opened before the current route and has not migrated.
+    /// It may still deliver, so only its stall deadline changes.
+    older_than_route: bool,
 }
 
 #[derive(Deserialize)]
@@ -127,6 +130,7 @@ impl SourceHandle {
         self.inner = inner;
         self.worker = worker;
         self.route_generation = self.inner.owner.route_generation();
+        self.older_than_route = false;
         Ok(())
     }
 
@@ -199,6 +203,8 @@ impl SourceHandle {
                 if self.inner.try_migrate(generation) {
                     self.inner.owner.begin_recovery(super::owner::RECOVERY_TIMEOUT, 3);
                     last_progress = Instant::now();
+                } else {
+                    self.older_than_route = true;
                 }
             }
             loop {
@@ -326,7 +332,7 @@ impl SourceHandle {
             if let Some(remaining) = self.inner.owner.recovery_remaining() {
                 if remaining.is_zero() { return Err("Original connection recovery budget exhausted".into()); }
             }
-            if last_progress.elapsed() >= self.inner.owner.stall_timeout() && self.version.is_some() {
+            if last_progress.elapsed() >= self.inner.owner.stall_timeout(self.older_than_route) && self.version.is_some() {
                 return Err("Original source delivery stalled".into());
             }
             if read <= 0 {
@@ -458,6 +464,7 @@ fn source_connect(
         error: String::new(),
         error_code: 0,
         route_generation,
+        older_than_route: false,
     }))
     .cast()
 }
@@ -684,6 +691,7 @@ mod tests {
                 error: String::new(),
                 error_code: TRANSPORT_FAILURE,
                 route_generation: 0,
+                older_than_route: false,
             },
             commands,
         )
@@ -834,6 +842,32 @@ mod tests {
         assert_eq!(source.read_range(4, 6, Duration::from_secs(1)).unwrap(), vec![5, 6, 7, 8, 9, 10]);
         assert_eq!(source.route_generation, 7);
         assert_eq!(source.inner.owner.recovery_attempts(), 0);
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn a_silent_connection_older_than_the_route_reconnects_before_the_ordinary_stall_deadline() {
+        let (mut source, _old_commands) = disconnected_source();
+        source.inner.delivery.lock().unwrap().closed = false;
+        let (mut next, commands) = test_handle(0);
+        let owner = Arc::clone(&source.inner.owner);
+        Arc::get_mut(&mut next.inner).unwrap().owner = Arc::clone(&owner);
+        let inner = Arc::clone(&next.inner);
+        source.connect = Some(Box::new(move || Ok((Arc::clone(&next.inner), None))));
+        let worker = thread::spawn(move || {
+            let ControlCommand::SourceOpen { generation, offset, .. } = commands.recv().unwrap() else {
+                panic!("source resume expected")
+            };
+            let tx = announce(&inner, generation, offset, 10);
+            tx.send(vec![5, 6, 7, 8, 9, 10]);
+            tx.event(serde_json::json!({"type":"source_fin", "request_id":generation}));
+            tx.send(Vec::new());
+        });
+        owner.note_route(1);
+        let started = Instant::now();
+        assert_eq!(source.read_range(4, 6, Duration::from_secs(5)).unwrap(), vec![5, 6, 7, 8, 9, 10]);
+        assert!((Duration::from_secs(2)..Duration::from_secs(4)).contains(&started.elapsed()));
+        assert!(!source.older_than_route);
         worker.join().unwrap();
     }
 

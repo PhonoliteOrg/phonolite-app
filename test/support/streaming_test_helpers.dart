@@ -252,6 +252,97 @@ class MemoryPcmOutput implements AudioPcmOutput, AudioPcm32Output {
   Future<bool> isIdle() async => await idleCheck?.call() ?? true;
 }
 
+/// Plays queued samples in real time, like a device queue, so buffered audio runs out when delivery stops.
+class PacedPcmOutput implements AudioPcmOutput, AudioPcm32Output {
+  static const _samplesPerMs = 48 * 2;
+  static const _queueLimitMs = 300;
+
+  final Stopwatch _clock = Stopwatch()..start();
+  int _creditedMs = 0;
+  int _queued = 0;
+  int _unreported = 0;
+  bool _paused = false;
+  bool _disposed = false;
+  int playedSamples = 0;
+
+  int get playedMs => playedSamples ~/ _samplesPerMs;
+
+  void _advance() {
+    final now = _clock.elapsedMilliseconds;
+    final elapsed = now - _creditedMs;
+    _creditedMs = now;
+    if (_paused) {
+      return;
+    }
+
+    final due = elapsed * _samplesPerMs;
+    final played = due < _queued ? due : _queued;
+    _queued -= played;
+    _unreported += played;
+    playedSamples += played;
+  }
+
+  Future<void> _enqueue(int samples) async {
+    _advance();
+    while (!_disposed && _queued > _queueLimitMs * _samplesPerMs) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      _advance();
+    }
+
+    _queued += samples;
+  }
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> write(Int16List samples) => _enqueue(samples.length);
+
+  @override
+  Future<void> writePcm32(Int32List samples) => _enqueue(samples.length);
+
+  @override
+  Future<void> flush() async {
+    _advance();
+    _queued = 0;
+    _unreported = 0;
+  }
+
+  @override
+  Future<void> dispose() async => _disposed = true;
+
+  @override
+  void setVolume(double value) {}
+
+  @override
+  void pause() {
+    _advance();
+    _paused = true;
+  }
+
+  @override
+  void resume() {
+    _advance();
+    _paused = false;
+  }
+
+  @override
+  Future<int> collectDoneSamples() async {
+    _advance();
+    final done = _unreported;
+    _unreported = 0;
+
+    return done;
+  }
+
+  @override
+  Future<bool> isIdle() async {
+    _advance();
+
+    return _queued == 0;
+  }
+}
+
 Future<void> waitUntil(bool Function() predicate) async {
   final deadline = DateTime.now().add(const Duration(seconds: 2));
   while (!predicate()) {

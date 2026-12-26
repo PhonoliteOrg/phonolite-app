@@ -42,6 +42,17 @@ class AudioRecoveryEpisode {
 
   void interrupted() => _healthySince = null;
 
+  /// Attempts spent on the previous route say nothing about the new one.
+  void renewForRoute() {
+    if (!active) {
+      return;
+    }
+
+    _started = now();
+    _healthySince = null;
+    _attempts = 0;
+  }
+
   void observe({
     required int acceptedThrough,
     required int playableMilliseconds,

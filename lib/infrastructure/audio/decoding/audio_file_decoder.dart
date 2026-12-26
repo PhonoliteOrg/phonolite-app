@@ -214,6 +214,11 @@ class AudioFileDecoder {
           throw AudioSourceRejected('The expected Original source identity is unavailable.');
         }
 
+        // A newer route renews an active recovery, so note the current one before the transferred budget begins.
+        if (_routeGeneration > 0) {
+          _quicOwner!.notifyNetworkChange(_routeGeneration);
+        }
+
         final remaining = _recoveryRemaining;
         if (remaining != null) {
           final budget = remaining - (_recoveryTransferClock?.elapsed ?? Duration.zero);
@@ -221,10 +226,6 @@ class AudioFileDecoder {
             remaining: budget.isNegative ? Duration.zero : budget,
             attemptsRemaining: _recoveryAttemptsRemaining,
           );
-        }
-
-        if (_routeGeneration > 0) {
-          _quicOwner!.notifyNetworkChange(_routeGeneration);
         }
       }
 

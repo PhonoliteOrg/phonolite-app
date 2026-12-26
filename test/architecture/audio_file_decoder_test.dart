@@ -9,7 +9,7 @@ import 'package:phonolite_app/data/models/audio/audio_source_rejected.dart';
 import 'package:phonolite_app/infrastructure/audio/decoding/audio_file_decoder.dart';
 import 'package:phonolite_app/infrastructure/audio/engine/audio_engine.dart';
 
-import '../support/streaming_test_helpers.dart' show MemoryPcmOutput, waitUntil;
+import '../support/streaming_test_helpers.dart' show MemoryPcmOutput, PacedPcmOutput, waitUntil;
 
 const _deadline = Duration(seconds: 3);
 
@@ -47,6 +47,30 @@ class _BlockedPcmOutput extends _PrecisePcmOutput {
 }
 
 void main() {
+  test('Original keeps reopening a lost source while accepted audio is still playing', () async {
+    final decoder = _UnreachableSourceDecoder(failures: 1);
+    final output = PacedPcmOutput();
+    final session = AudioPlaybackHarness.original(
+      decoderFactory: (_, __) => decoder,
+      outputFactory: (_, __, ___) => output,
+    );
+    addTearDown(session.close);
+    session.start();
+    await waitUntil(() => output.playedMs > 0);
+    decoder.loseServer();
+    await waitUntil(() => decoder.reopenings == 1);
+
+    final deadline = Stopwatch()..start();
+    while (decoder.reopenings < 2 && deadline.elapsed < const Duration(seconds: 4)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    expect(decoder.reopenings, 2);
+    expect(session.messages.where((event) => event['type'] == 'state' && event['active'] == false), isEmpty);
+    expect(session.autoPaused, isFalse);
+  });
+
   test('Original applies cold RTT before startup and recovers within the same track as LTE improves', () async {
     final decoder = _RecoveringNetworkDecoder();
     final output = _PacedPcmOutput();
@@ -597,6 +621,78 @@ class _FailingSourceDecoder extends _MemorySourceDecoder {
     await replacement.initialize();
     return replacement;
   }
+}
+
+/// Delivers four seconds, then waits for [loseServer]. Reopening fails until [reopenings] exceeds [failures].
+class _UnreachableSourceDecoder extends _MemorySourceDecoder {
+  static const _deliveredSamples = 48000 * 2 * 4;
+
+  final int failures;
+  final _loss = Completer<void>();
+  int reopenings = 0;
+
+  _UnreachableSourceDecoder({required this.failures}) : super(Int32List(48000 * 2 * 10), sampleRate: 48000);
+
+  @override
+  AudioFileFormat get format => AudioFileFormat(
+    sampleRate: sampleRate,
+    channels: 2,
+    bitDepth: 32,
+    duration: Duration(seconds: samples.length ~/ (sampleRate * 2)),
+    playableFrames: samples.length ~/ 2,
+  );
+
+  @override
+  Duration get recoveryRemaining => reopenings == 0 ? const Duration(seconds: 30) : Duration.zero;
+
+  void loseServer() => _loss.complete();
+
+  @override
+  Future<Int32List> read32(int maxSamples) async {
+    if (readSamples >= _deliveredSamples) {
+      await _loss.future;
+      throw AudioFileTransportFailure('Injected loss of the server.');
+    }
+
+    return super.read32(maxSamples);
+  }
+
+  @override
+  Future<void> close() async {
+    if (!_loss.isCompleted) {
+      _loss.complete();
+    }
+  }
+
+  @override
+  Future<AudioFileDecoder> replacementAtFrame(
+    int presentationFrame, {
+    required Duration remaining,
+    required int attemptsRemaining,
+    void Function(AudioFileDecoder replacement)? onCreated,
+  }) async {
+    if (++reopenings <= failures) {
+      throw AudioFileTransportFailure('Injected unreachable server.');
+    }
+
+    final replacement = _StereoSourceDecoder(samples).._position = presentationFrame * 2;
+    onCreated?.call(replacement);
+
+    return replacement;
+  }
+}
+
+class _StereoSourceDecoder extends _MemorySourceDecoder {
+  _StereoSourceDecoder(super.samples) : super(sampleRate: 48000);
+
+  @override
+  AudioFileFormat get format => AudioFileFormat(
+    sampleRate: sampleRate,
+    channels: 2,
+    bitDepth: 32,
+    duration: Duration(seconds: samples.length ~/ (sampleRate * 2)),
+    playableFrames: samples.length ~/ 2,
+  );
 }
 
 class _OpeningMemoryDecoder extends _MemorySourceDecoder {

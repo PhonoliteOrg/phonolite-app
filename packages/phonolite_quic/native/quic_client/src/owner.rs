@@ -84,8 +84,16 @@ impl OwnerLease {
         self.route_generation.load(Ordering::Acquire)
     }
 
-    pub fn stall_timeout(&self) -> Duration {
-        let minimum = if self.playable_ms.load(Ordering::Acquire) <= 4000 { 5000 } else { 8000 };
+    /// A route change makes silence on an older transport likely to be permanent,
+    /// so it earns less patience.
+    pub fn stall_timeout(&self, transport_older_than_route: bool) -> Duration {
+        let minimum = if transport_older_than_route {
+            2000
+        } else if self.playable_ms.load(Ordering::Acquire) <= 4000 {
+            5000
+        } else {
+            8000
+        };
         Duration::from_millis(self.rtt_ms.load(Ordering::Acquire).saturating_mul(6).clamp(minimum, 12000))
     }
 
@@ -98,8 +106,21 @@ impl OwnerLease {
         self.migration_enabled.load(Ordering::Acquire)
     }
 
+    /// A newer route renews an active recovery: attempts spent on the previous
+    /// route say nothing about this one. Repeated hints renew nothing.
     pub fn note_route(&self, generation: u64) {
-        self.route_generation.fetch_max(generation, Ordering::AcqRel);
+        if self.route_generation.fetch_max(generation, Ordering::AcqRel) >= generation {
+            return;
+        }
+
+        let Ok(mut recovery) = self.recovery.lock() else { return };
+        if let Some(active) = recovery.as_mut() {
+            *active = RecoveryEpisode {
+                deadline: Instant::now() + RECOVERY_TIMEOUT,
+                remaining_attempts: RECOVERY_ATTEMPTS,
+                attempts: 0,
+            };
+        }
     }
 
     pub fn begin_recovery(&self, remaining: Duration, attempts_remaining: u32) {
@@ -384,6 +405,22 @@ mod tests {
     }
 
     #[test]
+    fn only_a_newer_route_renews_an_exhausted_recovery() {
+        let owner = OwnerLease::new();
+        owner.note_route(1);
+        owner.begin_recovery(Duration::ZERO, 0);
+        assert!(owner.reserve_connection().is_err());
+
+        owner.note_route(1);
+        assert!(owner.reserve_connection().is_err());
+
+        owner.note_route(2);
+        assert_eq!(owner.recovery_attempts(), 0);
+        assert!(!owner.recovery_remaining().unwrap().is_zero());
+        owner.reserve_connection().unwrap();
+    }
+
+    #[test]
     fn recovery_deadline_and_cumulative_attempts_cannot_be_renewed_by_nested_retries() {
         let owner = OwnerLease::new();
         owner.begin_recovery(Duration::from_secs(4), 3);
@@ -414,11 +451,12 @@ mod tests {
     fn stall_detection_allows_loss_recovery_and_accounts_for_path_latency() {
         let owner = OwnerLease::new();
         owner.playable_ms.store(800, Ordering::Release);
-        assert_eq!(owner.stall_timeout(), Duration::from_secs(5));
+        assert_eq!(owner.stall_timeout(false), Duration::from_secs(5));
+        assert_eq!(owner.stall_timeout(true), Duration::from_secs(2));
         owner.observe_transport(1500, 123);
-        assert_eq!(owner.stall_timeout(), Duration::from_secs(9));
+        assert_eq!(owner.stall_timeout(false), Duration::from_secs(9));
         owner.observe_transport(10000, 321);
-        assert_eq!(owner.stall_timeout(), Duration::from_secs(12));
+        assert_eq!(owner.stall_timeout(false), Duration::from_secs(12));
         assert_eq!(owner.received_bytes.load(Ordering::Acquire), 444);
         assert_eq!(owner.recovery_attempts(), 0);
     }

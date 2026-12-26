@@ -194,6 +194,9 @@ class _PlaybackSession
 
   bool get _isActive => !_stopRequested && _playbackId == _getPlaybackId();
 
+  /// Accepted audio still reaches the listener, so another connection attempt costs nothing audible.
+  bool get _hasAudibleReserve => _startedPlayback && !_userPaused && !_autoPaused && _ownerRemote._playableMs > 0;
+
   AudioAutoQualityScope _qualityScope() => AudioAutoQualityHistory.scope(
     endpoint: '$baseUrl|$quicPort',
     token: token,

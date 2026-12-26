@@ -21,6 +21,7 @@ class _RemoteAudioSource {
   late final AudioRecoveryEpisode _recovery = AudioRecoveryEpisode(now: () => _clock.elapsed);
   static const _policy = AudioRecoveryPolicy();
   int _routeGeneration = 0;
+  int _transportRouteGeneration = 0;
   int _transportGeneration = 0;
   bool _repairRequested = false;
   bool _repairing = false;
@@ -49,6 +50,15 @@ class _RemoteAudioSource {
 
     return explicit ?? (_host._positionMs + _playableMs);
   }
+
+  /// The open transport predates the current route. It may still deliver, so only its silence deadline changes.
+  bool get _isTransportOlderThanRoute => _transportRouteGeneration < _routeGeneration;
+
+  Duration get _stallTimeout => _policy.stallTimeout(
+    playableMilliseconds: _playableMs,
+    rttMilliseconds: _host._ownerBuffer._lastObservedRttMs,
+    isTransportOlderThanRoute: _isTransportOlderThanRoute,
+  );
 
   bool get _hasCompleteReserve {
     return !_waitingForHeader &&
@@ -81,8 +91,11 @@ class _RemoteAudioSource {
     }
 
     _recovery.interrupted();
+    _recovery.renewForRoute();
     try {
       if (_host._quic?.notifyNetworkChange(generation) == true) {
+        _transportRouteGeneration = generation;
+
         return;
       }
     } on Object catch (_) {
@@ -90,7 +103,8 @@ class _RemoteAudioSource {
     }
 
     // A path observation does not establish that this socket stopped working.
-    // Retain accepted audio and let delivery failure/progress trigger repair.
+    // Retain accepted audio and let delivery failure/progress trigger repair,
+    // sooner than usual while this transport is older than the route.
   }
 
   QuicClient connect() {
@@ -138,13 +152,15 @@ class _RemoteAudioSource {
     _recovery.begin(_missingPositionMs);
     _recovery.interrupted();
     try {
-      if (_recovery.remaining == Duration.zero || _recovery.attempts >= AudioRecoveryPolicy.maximumAttempts) {
+      final exhausted =
+          _recovery.remaining == Duration.zero || _recovery.attempts >= AudioRecoveryPolicy.maximumAttempts;
+      if (exhausted && !_host._hasAudibleReserve) {
         throw TimeoutException('Audio connection recovery exhausted.', AudioRecoveryPolicy.budget);
       }
 
       final delay = _policy.retryDelay(_recovery.attempts);
       if (delay > Duration.zero) {
-        await Future<void>.delayed(delay < _recovery.remaining ? delay : _recovery.remaining);
+        await Future<void>.delayed(exhausted || delay < _recovery.remaining ? delay : _recovery.remaining);
       }
 
       if (!_host._isActive) {
@@ -155,7 +171,7 @@ class _RemoteAudioSource {
         return;
       }
 
-      if (!_recovery.reserveAttempt()) {
+      if (!_recovery.reserveAttempt() && !_host._hasAudibleReserve) {
         throw TimeoutException('Audio connection recovery exhausted.', AudioRecoveryPolicy.budget);
       }
 
@@ -177,6 +193,7 @@ class _RemoteAudioSource {
       _host._streamEnded = false;
       _host._remotePlaybackComplete = false;
       _host._pendingSeekId = null;
+      _transportRouteGeneration = _routeGeneration;
       final replacement = connect();
       if (!_host._isActive) {
         replacement.close();
@@ -363,11 +380,7 @@ class _RemoteAudioSource {
         final coverage = _playableMs;
         if (_host._userPaused ||
             coverage >= _host._encodedReadAheadTargetMs ||
-            _clock.elapsed - lastProgress <
-                _policy.stallTimeout(
-                  playableMilliseconds: coverage,
-                  rttMilliseconds: _host._ownerBuffer._lastObservedRttMs,
-                )) {
+            _clock.elapsed - lastProgress < _stallTimeout) {
           _recovery.observe(
             acceptedThrough: _acceptedThroughMs,
             playableMilliseconds: coverage,
@@ -376,7 +389,7 @@ class _RemoteAudioSource {
           );
         }
 
-        if (_recovery.active && _recovery.remaining == Duration.zero) {
+        if (_recovery.active && _recovery.remaining == Duration.zero && !_host._hasAudibleReserve) {
           throw TimeoutException('Audio connection recovery exhausted.', AudioRecoveryPolicy.budget);
         }
 
@@ -443,12 +456,8 @@ class _RemoteAudioSource {
           }
 
           if (waiting &&
-              _acceptedAudio &&
-              _clock.elapsed - lastProgress >=
-                  _policy.stallTimeout(
-                    playableMilliseconds: _playableMs,
-                    rttMilliseconds: _host._ownerBuffer._lastObservedRttMs,
-                  )) {
+              (_acceptedAudio || _isTransportOlderThanRoute) &&
+              _clock.elapsed - lastProgress >= _stallTimeout) {
             _repairRequested = true;
             continue;
           }
@@ -551,7 +560,7 @@ class _RemoteAudioSource {
         _repairRequested = true;
         _recovery.interrupted();
       } on TimeoutException {
-        if (_recovery.active) {
+        if (_recovery.active && !_host._hasAudibleReserve) {
           rethrow;
         }
 

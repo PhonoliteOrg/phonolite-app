@@ -1,6 +1,9 @@
 part of '../audio_engine.dart';
 
 class _AdaptiveAudioBufferPolicy {
+  /// Phones change networks mid-song. This covers a handover, and the encoded cache already bounds its cost.
+  static const int _mobileReadAheadMs = 20000;
+
   final _PlaybackSession _host;
   final AudioNetworkRecoveryWindow _recoveryWindow = AudioNetworkRecoveryWindow();
   final Stopwatch _clock = Stopwatch()..start();
@@ -54,12 +57,21 @@ class _AdaptiveAudioBufferPolicy {
       return 8000;
     }
 
+    if (_isMobile) {
+      return _mobileReadAheadMs;
+    }
+
     return switch (_networkProfileLevel) {
       0 => 8000,
       1 => 12000,
       _ => 20000,
     };
   }
+
+  bool get _isMobile => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.android => true,
+    TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux || TargetPlatform.fuchsia => false,
+  };
 
   void _configureBufferProfile(String host) {
     _isLoopbackHost = host == 'localhost' || host == '127.0.0.1' || host == '::1';

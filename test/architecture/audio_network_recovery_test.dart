@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phonolite_app/data/rules/audio/audio_recovery_episode.dart';
 import 'package:phonolite_app/data/rules/audio/audio_recovery_policy.dart';
@@ -52,7 +53,7 @@ void main() {
       inInclusiveRange(4900, 5000),
       reason: 'A new range header does not empty accepted audio.',
     );
-    expect(retainedReport.$2, 8000);
+    expect(retainedReport.$2, 20000);
 
     final seeking = harness.seek(const Duration(seconds: 20));
     await waitUntil(() => reportOffsets.containsKey(20000) && transport.bufferReports.length > reportOffsets[20000]!);
@@ -94,6 +95,95 @@ void main() {
       expect(transport.bufferReports.first.$2, scenario.targetMs);
     });
   }
+
+  for (final (platform, targetMs) in [
+    (TargetPlatform.iOS, 20000),
+    (TargetPlatform.android, 20000),
+    (TargetPlatform.macOS, 8000),
+    (TargetPlatform.windows, 8000),
+  ]) {
+    test('a healthy connection on ${platform.name} buffers $targetMs ms ahead', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final transport = MemoryQuic();
+      transport.onRequest = (position, seekId) =>
+          transport.deliverRange(startMs: position, endMs: 10000, packetCount: 30, complete: false);
+      final harness = AudioPlaybackHarness(
+        transport: transport,
+        decoderFactory: MemoryOpusDecoder.new,
+        outputFactory: (_, __, ___) => MemoryPcmOutput(),
+      );
+      addTearDown(harness.close);
+      harness.start();
+      await waitUntil(() => transport.bufferReports.isNotEmpty);
+      expect(transport.bufferReports.first.$2, targetMs);
+    });
+  }
+
+  for (final routeChanged in [true, false]) {
+    test('a silent connection is replaced early only after a route change: $routeChanged', () async {
+      final first = MemoryQuic();
+      first.onRequest = (start, seekId) =>
+          first.deliverRange(startMs: start, endMs: 10000, durationMs: 20000, packetCount: 400, complete: false);
+      final replacement = MemoryQuic();
+      replacement.onRequest = (start, seekId) =>
+          replacement.deliverRange(startMs: start, endMs: 20000, durationMs: 20000, endOfTrack: true);
+      final output = PacedPcmOutput();
+      var connections = 0;
+      final harness = AudioPlaybackHarness(
+        transport: first,
+        connectionFactory: () {
+          connections++;
+
+          return replacement;
+        },
+        decoderFactory: MemoryOpusDecoder.new,
+        outputFactory: (_, __, ___) => output,
+      );
+      addTearDown(harness.close);
+      harness.start();
+      await waitUntil(() => output.playedMs > 0);
+      if (routeChanged) {
+        harness.notifyNetworkChange(1);
+      }
+
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(connections, 0, reason: 'A route change alone does not show that the connection stopped working.');
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(connections, routeChanged ? 1 : 0);
+      expect(harness.autoPaused, isFalse);
+    });
+  }
+
+  test('reconnecting continues past the attempt limit while accepted audio is still playing', () async {
+    final first = MemoryQuic();
+    first.onRequest = (start, seekId) =>
+        first.deliverRange(startMs: start, endMs: 10000, durationMs: 20000, packetCount: 400, complete: false);
+    final replacement = MemoryQuic();
+    replacement.onRequest = (start, seekId) =>
+        replacement.deliverRange(startMs: start, endMs: 20000, durationMs: 20000, endOfTrack: true);
+    const unreachable = AudioRecoveryPolicy.maximumAttempts + 1;
+    var connections = 0;
+    final output = PacedPcmOutput();
+    final harness = AudioPlaybackHarness(
+      transport: first,
+      connectionFactory: () => ++connections <= unreachable ? (MemoryQuic()..closed = true) : replacement,
+      decoderFactory: MemoryOpusDecoder.new,
+      outputFactory: (_, __, ___) => output,
+    );
+    addTearDown(harness.close);
+    harness.start();
+    await waitUntil(() => harness.cachedAheadMilliseconds(0) > 7000 && output.playedMs > 0);
+    first.closed = true;
+
+    final deadline = Stopwatch()..start();
+    while (replacement.requestedPositions.isEmpty && deadline.elapsed < const Duration(seconds: 9)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    expect(replacement.requestedPositions, hasLength(1));
+    expect(harness.messages.where((event) => event['type'] == 'state' && event['active'] == false), isEmpty);
+  });
 
   test('repeated Play during an underrun preserves the refill gate', () async {
     final transport = MemoryQuic();
@@ -324,6 +414,23 @@ void main() {
     expect(harness.paused, isTrue);
     expect(output.samplesWritten, 0);
     expect(output.flushes, 0);
+  });
+
+  test('a new route renews only an active recovery', () {
+    var now = Duration.zero;
+    final episode = AudioRecoveryEpisode(now: () => now);
+    episode.renewForRoute();
+    expect(episode.active, isFalse);
+
+    episode.begin(1000);
+    while (episode.reserveAttempt()) {}
+    now = AudioRecoveryPolicy.budget;
+    expect(episode.remaining, Duration.zero);
+
+    episode.renewForRoute();
+    expect(episode.remaining, AudioRecoveryPolicy.budget);
+    expect(episode.attempts, 0);
+    expect(episode.reserveAttempt(), isTrue);
   });
 
   test('recovery budget and attempts cannot be renewed by trickled non-playable data', () {

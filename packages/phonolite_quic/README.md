@@ -49,8 +49,10 @@ publishing the error instead of replacing socket or identity failures with a
 generic closed-connection message.
 
 Route changes are signaled separately from seek/cancellation through the owner
-lease. Original recovery shares one fifteen-second episode and three connection
-attempts; native read/seek budgets remain five seconds. Source metadata and the
+lease. A connection older than the current route is replaced after two silent
+seconds rather than the ordinary five to eight. Original recovery shares one
+thirty-second episode and three connection attempts, which a newer route
+renews; native read/seek budgets remain five seconds. Source metadata and the
 remaining episode budget can be transferred to a fresh decoder after an escaped
 read failure. Rebuild both native audio libraries with the Dart bindings and C
 headers when these APIs change.

@@ -6,8 +6,13 @@ class AudioRecoveryPolicy {
 
   const AudioRecoveryPolicy();
 
-  Duration stallTimeout({required int playableMilliseconds, int? rttMilliseconds}) {
-    final minimum = playableMilliseconds <= 4000 ? 5000 : 8000;
+  /// A route change makes silence on an older transport likely to be permanent, so it earns less patience.
+  Duration stallTimeout({
+    required int playableMilliseconds,
+    int? rttMilliseconds,
+    bool isTransportOlderThanRoute = false,
+  }) {
+    final minimum = isTransportOlderThanRoute ? 2000 : (playableMilliseconds <= 4000 ? 5000 : 8000);
 
     return Duration(milliseconds: (6 * (rttMilliseconds ?? 0)).clamp(minimum, 12000));
   }
