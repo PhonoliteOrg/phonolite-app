@@ -39,6 +39,16 @@ class VehicleSourceState extends VehicleResponse {
   const VehicleSourceState({required this.serverAvailable, required this.localAvailable, this.playbackScope});
 
   bool get hasAnySource => serverAvailable || localAvailable;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VehicleSourceState &&
+      serverAvailable == other.serverAvailable &&
+      localAvailable == other.localAvailable &&
+      playbackScope == other.playbackScope;
+
+  @override
+  int get hashCode => Object.hash(serverAvailable, localAvailable, playbackScope);
 }
 
 class VehicleAuthorizationState extends VehicleResponse {

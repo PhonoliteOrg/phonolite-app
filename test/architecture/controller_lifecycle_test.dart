@@ -5632,6 +5632,45 @@ void main() {
     expect(harness.controller.artists.every((artist) => artist.summary == null && artist.bannerRef == null), isTrue);
   });
 
+  test('CarPlay reading back each pushed state does not bypass the reconnect backoff', () async {
+    final harness = _Harness(authenticated: true);
+    harness.vehicle.supported = true;
+    addTearDown(harness.controller.close);
+    await harness.controller.initialize();
+    await harness.controller.restoreSession();
+    harness.vehicle.readsStateAfterPush = true;
+    while (harness.controller.authState.status != SessionStatus.serverUnavailable) {
+      await harness.controller.refreshServerAvailability();
+    }
+
+    final pings = harness.connection.pings;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    expect(harness.connection.pings - pings, lessThanOrEqualTo(1), reason: 'The first scheduled retry is 2 s away.');
+    expect(harness.vehicle.states.last['serverAvailable'], isFalse);
+  });
+
+  test('a vehicle state that failed to arrive is sent again with the next notification', () async {
+    final harness = _Harness(authenticated: true);
+    harness.vehicle.supported = true;
+    harness.vehicle.stateFailure = StateError('The vehicle channel is not attached yet.');
+    addTearDown(harness.controller.close);
+    await harness.controller.initialize();
+    await harness.controller.restoreSession();
+    for (var i = 0; i < 3; i++) {
+      await harness.controller.refreshServerAvailability();
+    }
+    harness.vehicle.stateFailure = null;
+    harness.vehicle.states.clear();
+
+    await harness.controller.retryServerConnection();
+    expect(harness.vehicle.states, hasLength(1));
+    expect(harness.vehicle.states.single['serverAvailable'], isFalse);
+
+    await harness.controller.retryServerConnection();
+    expect(harness.vehicle.states, hasLength(1));
+  });
+
   test('Now Playing holds its position from a stall until audio is heard again', () async {
     final harness = _Harness(authenticated: true);
     harness.nowPlaying.supported = true;
@@ -7255,6 +7294,10 @@ class _Vehicle extends VehicleSurfaceService {
   int disposals = 0;
   bool supported = false;
   final states = <Map<String, dynamic>>[];
+
+  /// Reads the state back after each authorization push, as the CarPlay host does.
+  bool readsStateAfterPush = false;
+  Object? stateFailure;
   Future<dynamic> Function(String method, Map<String, dynamic> arguments)? handler;
   @override
   bool get isSupported => supported;
@@ -7264,9 +7307,19 @@ class _Vehicle extends VehicleSurfaceService {
   }
 
   @override
-  Future<void> notifyState(Map<String, dynamic> payload) async => states.add(Map.of(payload));
+  Future<void> notifyState(Map<String, dynamic> payload) async {
+    states.add(Map.of(payload));
+
+    final failure = stateFailure;
+    if (failure != null) throw failure;
+  }
+
   @override
-  Future<void> notifyAuthorization(bool authorized) async {}
+  Future<void> notifyAuthorization(bool authorized) async {
+    if (readsStateAfterPush) {
+      unawaited(Future(() => handler?.call('getCarPlayState', {})));
+    }
+  }
   @override
   void dispose() {
     disposals++;

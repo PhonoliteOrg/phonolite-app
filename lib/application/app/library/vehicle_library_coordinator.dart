@@ -3,6 +3,7 @@ part of '../app_controller.dart';
 class _VehicleLibraryCoordinator {
   final AppController _host;
   final _carPlayStateDebounce = DebouncedAction();
+  VehicleSourceState? _publishedSourceState;
   StreamSubscription<OfflineLibrarySnapshot>? _carPlayOfflineLibrarySubscription;
   StreamSubscription<List<Track>>? _carPlayLocalLikedSubscription;
   StreamSubscription<List<Playlist>>? _carPlayLocalPlaylistsSubscription;
@@ -84,14 +85,24 @@ class _VehicleLibraryCoordinator {
 
     final payload = _carPlayStatePayload();
 
-    // State pushes are fire-and-forget; the next state change pushes a fresh snapshot.
+    // CarPlay reads the state back after every push, and a read while the server is unavailable reconnects at once.
+    // Repeating an unchanged state would make each failed reconnect start the next one without any backoff.
+    if (payload == _publishedSourceState) {
+      return;
+    }
+
+    _publishedSourceState = payload;
+
+    // State pushes are fire-and-forget; a failed one is sent again with the next notification.
     unawaited(
       _host._vehicleSurface.notifySourceState(payload).catchError((Object error) {
+        _publishedSourceState = null;
         AppLogger.debug('Could not push vehicle source state: $error');
       }),
     );
     unawaited(
       _host._vehicleSurface.notifyAuthorization(payload.serverAvailable).catchError((Object error) {
+        _publishedSourceState = null;
         AppLogger.debug('Could not push vehicle authorization state: $error');
       }),
     );
