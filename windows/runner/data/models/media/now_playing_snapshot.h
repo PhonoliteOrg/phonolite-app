@@ -16,6 +16,13 @@ struct NowPlayingSnapshot {
   int64_t duration_ms = 0;
   int64_t position_ms = 0;
   bool is_playing = false;
+  /// Wanted playback is waiting for audio, so its position is not advancing.
+  bool is_buffering = false;
+
+  /// Windows keeps the playing status through a stall, so a media key still pauses. Rate 0 holds the position.
+  double playback_rate() const {
+    return is_playing && is_buffering ? 0.0 : 1.0;
+  }
 };
 
 enum class RemoteMediaAction { play, pause, next, previous, seek };

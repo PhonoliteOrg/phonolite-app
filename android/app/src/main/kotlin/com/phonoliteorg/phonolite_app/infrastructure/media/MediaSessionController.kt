@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import android.view.KeyEvent
+import androidx.core.content.IntentCompat
 import androidx.media.session.MediaButtonReceiver
 import com.phonoliteorg.phonolite_app.data.models.playback.NativeNowPlayingState
 import com.phonoliteorg.phonolite_app.data.models.playback.NativeRemoteCommand
@@ -22,6 +24,8 @@ class MediaSessionController(
 ) {
   private val session = MediaSessionCompat(context, MediaServiceActions.SESSION_TAG)
   private val trustedMediaCallers = TrustedMediaCallers(context)
+  private val toggleKey = MediaToggleKey()
+  private var isStalled = false
 
   val token: MediaSessionCompat.Token
     get() = session.sessionToken
@@ -45,12 +49,14 @@ class MediaSessionController(
   }
 
   fun publish(state: NativeNowPlayingState?) {
+    isStalled = state?.isStalled == true
     session.isActive = state != null
     session.setMetadata(metadata.build(state))
     session.setPlaybackState(buildPlaybackState(state))
   }
 
   fun clear() {
+    isStalled = false
     session.setMetadata(null)
     session.setPlaybackState(buildPlaybackState(null))
   }
@@ -71,26 +77,34 @@ class MediaSessionController(
       PlaybackStateCompat.ACTION_SEEK_TO or
       PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID
 
+    val status = MediaSessionStatus.of(state)
+
     return PlaybackStateCompat.Builder()
       .setActions(actions)
-      .setState(
-        if (state.isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-        state.positionMs,
-        if (state.isPlaying) 1f else 0f,
-        SystemClock.elapsedRealtime()
-      )
+      .setState(status.state, state.positionMs, status.speed, SystemClock.elapsedRealtime())
       .addCustomAction(likeAction(state.liked))
       .build()
   }
 
   private fun createCallback(): MediaSessionCompat.Callback = object : MediaSessionCompat.Callback() {
-    override fun onPlay() = sendRemoteCommand(NativeRemoteCommand.Play)
+    override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
+      val key = mediaButtonEvent?.let {
+        IntentCompat.getParcelableExtra(it, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+      }
+      if (key != null && key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+        toggleKey.pressed(key.keyCode)
+      }
 
-    override fun onPause() = sendRemoteCommand(NativeRemoteCommand.Pause)
+      return super.onMediaButtonEvent(mediaButtonEvent)
+    }
+
+    override fun onPlay() = sendResolved(NativeRemoteCommand.Play)
+
+    override fun onPause() = sendResolved(NativeRemoteCommand.Pause)
 
     override fun onStop() = sendRemoteCommand(NativeRemoteCommand.Pause)
 
-    override fun onSkipToNext() = sendRemoteCommand(NativeRemoteCommand.Next)
+    override fun onSkipToNext() = sendResolved(NativeRemoteCommand.Next)
 
     override fun onSkipToPrevious() = sendRemoteCommand(NativeRemoteCommand.Previous)
 
@@ -110,5 +124,8 @@ class MediaSessionController(
         sendRemoteCommand(NativeRemoteCommand.ToggleLike)
       }
     }
+
+    // Every command that Android can report for a play/pause key goes through here.
+    private fun sendResolved(reported: NativeRemoteCommand) = sendRemoteCommand(toggleKey.resolve(reported, isStalled))
   }
 }

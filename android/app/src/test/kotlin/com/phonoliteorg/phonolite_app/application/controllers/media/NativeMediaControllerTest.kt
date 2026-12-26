@@ -98,6 +98,7 @@ object NativeMediaControllerTest {
     durationMs = 90_000L,
     positionMs = positionMs,
     isPlaying = true,
+    isBuffering = false,
     liked = false,
     artworkBytes = byteArrayOf(1, 2, 3)
   )

@@ -49,6 +49,7 @@ object NativeChannelContractTest {
     check(codec.decode(mapOf("duration" to Double.NaN)).durationMs == 0L)
     check(codec.decode(mapOf("position" to Double.POSITIVE_INFINITY)).positionMs == 0L)
     check(!codec.decode(mapOf("isPlaying" to "yes", "liked" to "0")).isPlaying)
+    check(!state.isBuffering && codec.decode(mapOf("isPlaying" to true, "isBuffering" to true)).isStalled)
   }
 
   private fun metadataDispatchAndCompletion() {

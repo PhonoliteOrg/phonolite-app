@@ -22,6 +22,13 @@ std::string text(const flutter::EncodableMap& map, const char* key) {
   return string ? *string : std::string();
 }
 
+bool flag(const flutter::EncodableMap& map, const char* key) {
+  const auto* value = field(map, key);
+  const auto* boolean = value ? std::get_if<bool>(value) : nullptr;
+
+  return boolean && *boolean;
+}
+
 double number(const Value* value) {
   if (value) {
     if (const auto* real = std::get_if<double>(value)) {
@@ -70,6 +77,7 @@ std::optional<NowPlayingSnapshot> decode_now_playing(const flutter::EncodableVal
   snapshot.album = text(*map, "album");
   snapshot.artwork_key = text(*map, "artworkKey");
   snapshot.is_playing = *is_playing;
+  snapshot.is_buffering = flag(*map, "isBuffering");
   snapshot.epoch = milliseconds(field(*map, "epoch")) / 1000;
   snapshot.duration_ms = milliseconds(field(*map, "duration"));
   snapshot.position_ms = std::min(milliseconds(field(*map, "position")), snapshot.duration_ms);

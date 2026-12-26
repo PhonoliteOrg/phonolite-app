@@ -10,7 +10,13 @@ data class NativeNowPlayingState(
   val album: String,
   val durationMs: Long,
   val positionMs: Long,
+  // The user wants playback. This stays true through a stall.
   val isPlaying: Boolean,
+  // Wanted playback is waiting for audio, so its position is not advancing.
+  val isBuffering: Boolean,
   val liked: Boolean,
   val artworkBytes: ByteArray?
-)
+) {
+  val isStalled: Boolean
+    get() = isPlaying && isBuffering
+}

@@ -17,6 +17,7 @@ class NowPlayingCodec {
       durationMs = secondsToMillis(values["duration"]),
       positionMs = secondsToMillis(values["position"]),
       isPlaying = parseBoolean(values["isPlaying"]),
+      isBuffering = parseBoolean(values["isBuffering"]),
       liked = parseBoolean(values["liked"]),
       artworkBytes = values["artworkBytes"] as? ByteArray
     )

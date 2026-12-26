@@ -28,6 +28,7 @@ TEST_MAINS = (
     "com.phonoliteorg.phonolite_app.application.controllers.vehicle.VehicleBrowseControllerTest",
     "com.phonoliteorg.phonolite_app.infrastructure.flutter.NativeChannelContractTest",
     "com.phonoliteorg.phonolite_app.infrastructure.media.MediaServiceConnectionTest",
+    "com.phonoliteorg.phonolite_app.infrastructure.media.MediaSessionStallTest",
 )
 
 

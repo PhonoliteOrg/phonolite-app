@@ -138,6 +138,14 @@ void verify_codec() {
   const Value no_bytes(invalid);
   require(!decode_now_playing(&no_bytes), "Artwork must be typed bytes");
 
+  require(snapshot->is_playing && snapshot->playback_rate() == 1.0, "Audible playback advances the timeline");
+  auto stalled = snapshot_payload();
+  stalled[Value("isBuffering")] = Value(true);
+  const Value buffering(stalled);
+  const auto stall = decode_now_playing(&buffering);
+  require(stall && stall->is_playing && stall->playback_rate() == 0.0,
+          "A stall holds the timeline and keeps the playback intent");
+
   auto bounds = snapshot_payload();
   bounds[Value("position")] = Value(9999.0);
   const Value past_end(bounds);

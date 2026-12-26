@@ -131,7 +131,6 @@ struct WindowsMediaTransport::Impl {
     controls.IsStopEnabled(true);
     controls.IsNextEnabled(true);
     controls.IsPreviousEnabled(true);
-    controls.PlaybackRate(1.0);
   }
 
   void shutdown() noexcept {
@@ -203,6 +202,7 @@ struct WindowsMediaTransport::Impl {
     timeline.MaxSeekTime(std::chrono::milliseconds(snapshot.duration_ms));
     timeline.EndTime(std::chrono::milliseconds(snapshot.duration_ms));
     controls.UpdateTimelineProperties(timeline);
+    controls.PlaybackRate(snapshot.playback_rate());
     controls.PlaybackStatus(snapshot.is_playing ? MediaPlaybackStatus::Playing : MediaPlaybackStatus::Paused);
     queue->activate(snapshot.track_id, snapshot.epoch);
     controls.IsEnabled(true);
