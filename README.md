@@ -1,7 +1,8 @@
 # Phonolite app
 
 Run commands from the `phonolite-app` directory. Install the Flutter SDK and Rust
-(`rustup` and `cargo`), then fetch the bundled Opus source and resolve the app's
+(`rustup` and `cargo`), then fetch the submodules (the bundled Opus source and the
+[coding standards](https://github.com/adamuremek/development-specifications)) and resolve the app's
 dependencies:
 
 ```sh

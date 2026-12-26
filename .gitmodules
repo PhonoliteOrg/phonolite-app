@@ -1,3 +1,7 @@
 [submodule "packages/phonolite_opus/third_party/opus"]
 	path = packages/phonolite_opus/third_party/opus
 	url = https://github.com/xiph/opus
+[submodule "standards"]
+	path = standards
+	url = https://github.com/adamuremek/development-specifications.git
+	branch = main
