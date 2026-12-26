@@ -325,7 +325,7 @@ class _AdaptiveAudioBufferPolicy {
     _host._listening.flush();
     _host._paused = true;
     _host._autoPaused = true;
-    _host._sendPlaybackMessage({'type': 'state', 'active': true, 'paused': true});
+    _host._sendPlaybackMessage({'type': 'state', 'active': true, 'paused': true, 'buffering': true});
   }
 
   void _resumeFromAutoPause() {

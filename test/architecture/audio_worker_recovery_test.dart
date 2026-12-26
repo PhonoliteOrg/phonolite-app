@@ -131,6 +131,31 @@ void main() {
     expect(engine.sourceRejected, isFalse);
   });
 
+  test('buffering follows the worker state and ends with the next play', () async {
+    final factory = _Workers();
+    final states = <bool>[];
+    late AudioEngine engine;
+    engine = AudioEngine(workerSpawner: factory.spawn, onState: (_, __) => states.add(engine.isBuffering));
+    addTearDown(() async {
+      factory.acknowledgeStops();
+      await engine.dispose();
+      factory.close();
+    });
+    await _play(engine, 'stalling');
+    await waitUntil(() => factory.latest.commands.any((c) => c['cmd'] == 'play'));
+    final worker = factory.latest;
+    final id = worker.commands.lastWhere((c) => c['cmd'] == 'play')['playback_id'];
+    worker.emit({'type': 'state', 'playback_id': id, 'active': true, 'paused': true, 'buffering': true});
+    worker.emit({'type': 'state', 'playback_id': id, 'active': true, 'paused': false});
+    worker.emit({'type': 'state', 'playback_id': id, 'active': true, 'paused': true});
+    worker.emit({'type': 'state', 'playback_id': id, 'active': true, 'paused': true, 'buffering': true});
+    await waitUntil(() => states.length == 4);
+    expect(states, [true, false, false, true]);
+
+    await _play(engine, 'next');
+    expect(engine.isBuffering, isFalse);
+  });
+
   test('next play replaces an exited worker and restores current settings', () async {
     final factory = _Workers();
     final engine = AudioEngine(workerSpawner: factory.spawn);

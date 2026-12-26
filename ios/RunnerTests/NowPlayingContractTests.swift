@@ -1,4 +1,5 @@
 import Foundation
+import MediaPlayer
 import XCTest
 
 import Flutter
@@ -125,6 +126,28 @@ final class NowPlayingContractTests: XCTestCase {
     XCTAssertNil(text.liked)
     XCTAssertNil(text.duration)
     XCTAssertNil(text.position)
+  }
+
+  func testAStallHoldsTheProgressBarWithoutChangingThePlaybackIntent() {
+    let publisher = NowPlayingInfoPublisher()
+    var state = NowPlayingState()
+
+    func rate() -> Double? {
+      return publisher.buildInfo(state: state, artwork: nil)[MPNowPlayingInfoPropertyPlaybackRate] as? Double
+    }
+
+    state.apply(NowPlayingCodec.decode(["trackId": "track-a", "isPlaying": true, "position": 25.0]))
+    XCTAssertEqual(rate(), 1)
+
+    state.apply(NowPlayingCodec.decode(["isPlaying": true, "isBuffering": true, "position": 25.0]))
+    XCTAssertEqual(rate(), 0)
+    XCTAssertTrue(state.isPlaying)
+
+    state.apply(NowPlayingCodec.decode(["position": 25.0]))
+    XCTAssertEqual(rate(), 0, "A missing field retains the stall")
+
+    state.apply(NowPlayingCodec.decode(["isPlaying": true, "isBuffering": false, "position": 25.5]))
+    XCTAssertEqual(rate(), 1)
   }
 
   func testTrackAndSeekEpochResetTheBackwardPositionGate() {

@@ -58,6 +58,7 @@ void main() {
           duration: const Duration(seconds: 120),
           position: const Duration(milliseconds: 1250),
           isPlaying: playing,
+          isBuffering: false,
           liked: false,
           artworkKey: 'local-cover',
           artworkBytes: Uint8List.fromList([1, 2, 3]),

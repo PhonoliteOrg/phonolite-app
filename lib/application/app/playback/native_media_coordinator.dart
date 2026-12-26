@@ -5,6 +5,7 @@ class _NativeMediaCoordinator {
   DateTime? _lastNowPlayingSentAt;
   String? _lastNowPlayingTrackId;
   bool? _lastNowPlayingIsPlaying;
+  bool? _lastNowPlayingIsBuffering;
   int _lastNowPlayingPositionMs = -1;
   int _lastNowPlayingEpochSent = -1;
   bool _nowPlayingReady = false;
@@ -184,6 +185,10 @@ class _NativeMediaCoordinator {
     await _pushNowPlayingUpdate(force: true);
   }
 
+  /// Playback is wanted but nothing is audible: before the first output, after a lost stream, or on an underrun.
+  bool get _isOutputStalled =>
+      !_host._audioOutputStarted || _host._gaplessCoordinator.waitingForSuccessor || _host._audioEngine.isBuffering;
+
   Future<void> _clearNowPlaying() async {
     _host._artwork.clear();
 
@@ -219,6 +224,7 @@ class _NativeMediaCoordinator {
     final now = DateTime.now();
     var positionMs = _host._playbackState.position.inMilliseconds;
     final isPlaying = _host._playbackState.isPlaying;
+    final isBuffering = isPlaying && _isOutputStalled;
 
     if (_host._seeking && _host._lastSeekTrackId != null && _host._lastSeekTrackId != track.id) {
       _host._seeking = false;
@@ -230,6 +236,7 @@ class _NativeMediaCoordinator {
     if (!force &&
         track.id == _lastNowPlayingTrackId &&
         isPlaying == _lastNowPlayingIsPlaying &&
+        isBuffering == _lastNowPlayingIsBuffering &&
         _nowPlayingEpoch == _lastNowPlayingEpochSent &&
         lastSentAt != null &&
         now.difference(lastSentAt) < const Duration(seconds: 1) &&
@@ -269,6 +276,7 @@ class _NativeMediaCoordinator {
       duration: Duration(milliseconds: durationMs),
       position: Duration(milliseconds: positionMs),
       isPlaying: isPlaying,
+      isBuffering: isBuffering,
       liked: track.liked,
       artworkKey: NowPlayingArtwork.sourceKey(url: artworkUrl, localPath: localArtworkPath) ?? '',
       artworkUrl: artworkUrl,
@@ -282,6 +290,7 @@ class _NativeMediaCoordinator {
       _lastNowPlayingSentAt = now;
       _lastNowPlayingTrackId = track.id;
       _lastNowPlayingIsPlaying = isPlaying;
+      _lastNowPlayingIsBuffering = isBuffering;
       _lastNowPlayingPositionMs = positionMs;
       _lastNowPlayingEpochSent = _nowPlayingEpoch;
     } on Object catch (error) {

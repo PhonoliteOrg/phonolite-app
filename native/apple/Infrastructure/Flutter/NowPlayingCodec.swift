@@ -12,7 +12,8 @@ enum NowPlayingCodec {
     return NowPlayingUpdate(
       trackID: args["trackId"] as? String, epoch: args["epoch"] as? Int, title: args["title"] as? String,
       artist: args["artist"] as? String, album: args["album"] as? String, isPlaying: parseBool(args["isPlaying"]),
-      liked: parseBool(args["liked"]), duration: parseDouble(args["duration"]), position: parseDouble(args["position"]),
+      isBuffering: parseBool(args["isBuffering"]), liked: parseBool(args["liked"]),
+      duration: parseDouble(args["duration"]), position: parseDouble(args["position"]),
       artworkSource: decodeArtworkSource(args), artworkData: (args["artworkBytes"] as? FlutterStandardTypedData)?.data)
   }
 

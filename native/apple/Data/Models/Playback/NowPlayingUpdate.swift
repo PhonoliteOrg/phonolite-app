@@ -8,6 +8,7 @@ struct NowPlayingUpdate {
   let artist: String?
   let album: String?
   let isPlaying: Bool?
+  let isBuffering: Bool?
   let liked: Bool?
   let duration: Double?
   let position: Double?
@@ -16,8 +17,8 @@ struct NowPlayingUpdate {
 
   init(
     trackID: String? = nil, epoch: Int? = nil, title: String? = nil, artist: String? = nil, album: String? = nil,
-    isPlaying: Bool? = nil, liked: Bool? = nil, duration: Double? = nil, position: Double? = nil,
-    artworkSource: ArtworkSource = ArtworkSource(), artworkData: Data? = nil
+    isPlaying: Bool? = nil, isBuffering: Bool? = nil, liked: Bool? = nil, duration: Double? = nil,
+    position: Double? = nil, artworkSource: ArtworkSource = ArtworkSource(), artworkData: Data? = nil
   ) {
     self.trackID = trackID
     self.epoch = epoch
@@ -25,6 +26,7 @@ struct NowPlayingUpdate {
     self.artist = artist
     self.album = album
     self.isPlaying = isPlaying
+    self.isBuffering = isBuffering
     self.liked = liked
     self.duration = duration
     self.position = position

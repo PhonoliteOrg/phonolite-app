@@ -5632,6 +5632,42 @@ void main() {
     expect(harness.controller.artists.every((artist) => artist.summary == null && artist.bannerRef == null), isTrue);
   });
 
+  test('Now Playing holds its position from a stall until audio is heard again', () async {
+    final harness = _Harness(authenticated: true);
+    harness.nowPlaying.supported = true;
+    addTearDown(harness.controller.close);
+    await harness.startRemote();
+    Map<String, dynamic> shown() => harness.nowPlaying.updates.last;
+    harness.onStats!(const Duration(seconds: 25), const Duration(seconds: 2), 128, 40, false);
+    expect(shown(), allOf(containsPair('isPlaying', true), containsPair('isBuffering', false)));
+
+    harness.audio.paused = true;
+    harness.audio.isBuffering = true;
+    harness.onState!(true, true);
+    expect(
+      shown(),
+      allOf(containsPair('isPlaying', true), containsPair('isBuffering', true), containsPair('position', 25.0)),
+    );
+
+    harness.audio.paused = false;
+    harness.audio.isBuffering = false;
+    harness.onState!(true, false);
+    expect(shown(), containsPair('isBuffering', false));
+
+    harness.failTransport();
+    expect(shown(), allOf(containsPair('isPlaying', true), containsPair('isBuffering', true)));
+
+    await harness.retryRemote();
+    expect(harness.audio.starts, hasLength(2));
+    expect(shown(), containsPair('isBuffering', true));
+
+    harness.onStarted!();
+    expect(shown(), allOf(containsPair('isPlaying', true), containsPair('isBuffering', false)));
+
+    await harness.controller.pause(true);
+    expect(shown(), allOf(containsPair('isPlaying', false), containsPair('isBuffering', false)));
+  });
+
   test('CarPlay server requests report an unavailable server and a state request reconnects at once', () async {
     final connection = _Connection()..playbackSettingsFailure = true;
     final harness = _Harness(authenticated: true, connection: connection);
@@ -6344,6 +6380,8 @@ class _Audio implements AudioEngine {
   bool paused = false;
   @override
   bool sourceRejected = false;
+  @override
+  bool isBuffering = false;
   int pauses = 0;
   int resumes = 0;
   int stops = 0;

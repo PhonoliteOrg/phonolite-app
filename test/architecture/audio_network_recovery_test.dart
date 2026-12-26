@@ -183,6 +183,59 @@ void main() {
 
     expect(replacement.requestedPositions, hasLength(1));
     expect(harness.messages.where((event) => event['type'] == 'state' && event['active'] == false), isEmpty);
+    expect(harness.messages.where((event) => event['buffering'] == true), isEmpty);
+  });
+
+  test('an underrun reports buffering, while a user pause does not', () async {
+    final transport = MemoryQuic();
+    transport.onRequest = (start, seekId) =>
+        transport.deliverRange(startMs: start, endMs: 10000, packetCount: 60, complete: false);
+    final harness = AudioPlaybackHarness(
+      transport: transport,
+      decoderFactory: MemoryOpusDecoder.new,
+      outputFactory: (_, __, ___) => MemoryPcmOutput(),
+    );
+    addTearDown(harness.close);
+    Map<String, dynamic> state() => harness.messages.lastWhere((event) => event['type'] == 'state');
+    harness.start();
+    await waitUntil(() => harness.autoPaused);
+    expect(state(), containsPair('buffering', true));
+
+    transport.chunks.add(
+      Uint8List.fromList([
+        for (var i = 0; i < 240; i++) ...[1, 0, 1],
+      ]),
+    );
+    await waitUntil(() => state()['paused'] == false);
+    expect(state()['buffering'], isNot(true));
+
+    await harness.pause();
+    expect(state()['paused'], isTrue);
+    expect(state()['buffering'], isNot(true));
+  });
+
+  test('seeking out of an underrun ends the reported buffering', () async {
+    final transport = MemoryQuic();
+    transport.onRequest = (start, seekId) => transport.deliverRange(
+      startMs: start,
+      endMs: start + 10000,
+      seekId: seekId,
+      packetCount: seekId == null ? 60 : 500,
+      complete: false,
+    );
+    final harness = AudioPlaybackHarness(
+      transport: transport,
+      decoderFactory: MemoryOpusDecoder.new,
+      outputFactory: (_, __, ___) => PacedPcmOutput(),
+    );
+    addTearDown(harness.close);
+    harness.start();
+    await waitUntil(() => harness.autoPaused);
+
+    expect(await harness.seek(const Duration(seconds: 20)), isTrue);
+    final state = harness.messages.lastWhere((event) => event['type'] == 'state');
+    expect(state['buffering'], isNot(true));
+    expect(state['paused'], isFalse);
   });
 
   test('repeated Play during an underrun preserves the refill gate', () async {

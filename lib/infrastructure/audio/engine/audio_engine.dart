@@ -107,6 +107,7 @@ class AudioEngine {
   bool _workerFailed = false;
   bool _active = false;
   bool _paused = false;
+  bool _buffering = false;
   bool _sourceRejected = false;
   AudioStreamQuality? _streamQuality;
   int _playbackId = 0;
@@ -145,6 +146,9 @@ class AudioEngine {
   bool get hasActivePlayer => _active;
 
   bool get isPaused => _paused;
+
+  /// Output ran dry and waits for data. Playback is still wanted, unlike a user pause.
+  bool get isBuffering => _active && _buffering;
 
   AudioStreamQuality? get streamQuality => _streamQuality;
 
@@ -327,6 +331,7 @@ class AudioEngine {
 
     _active = true;
     _paused = initialPaused;
+    _buffering = false;
     _sendCmd({
       'cmd': 'play',
       'playback_id': playbackId,
@@ -477,6 +482,7 @@ class AudioEngine {
 
     _active = true;
     _paused = initialPaused;
+    _buffering = false;
     _sendCmd({
       'cmd': 'play_local',
       'playback_id': playbackId,
@@ -792,6 +798,7 @@ class AudioEngine {
 
         _active = active;
         _paused = paused;
+        _buffering = message['buffering'] == true;
         _sourceRejected = message['source_rejected'] == true;
         if (!active) {
           _streamQuality = null;

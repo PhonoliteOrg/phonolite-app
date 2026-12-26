@@ -28,6 +28,11 @@ import MediaPlayer
 
     state.apply(NowPlayingUpdate(trackID: "b", title: "Second", isPlaying: true, position: 0))
     precondition(state.position == 0, "Changing tracks resets the position acceptance window")
+    let playing = publisher.buildInfo(state: state, artwork: nil)
+    precondition(playing[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1)
+    state.apply(NowPlayingUpdate(isBuffering: true))
+    let stalled = publisher.buildInfo(state: state, artwork: nil)
+    precondition(stalled[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0, "A stall holds the progress bar")
     state.apply(NowPlayingUpdate(epoch: 3, position: .nan))
     precondition(state.position == 0, "Invalid elapsed time must never reach MediaPlayer")
   }

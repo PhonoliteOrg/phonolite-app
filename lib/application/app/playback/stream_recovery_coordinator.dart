@@ -54,6 +54,9 @@ class _StreamRecoveryCoordinator {
     _host._accountServices.reportPlaybackPresence();
 
     if (active || paused) {
+      // The push logs its own platform failures and skips a state the system already shows.
+      unawaited(_host._pushNowPlayingUpdate());
+
       return;
     }
 
@@ -116,6 +119,8 @@ class _StreamRecoveryCoordinator {
     if (_host._disposed || track == null || _host._playbackState.isLocalPlayback) {
       return;
     }
+
+    _host._audioOutputStarted = false;
 
     // A transport failure can arrive before the matching seek marker or output.
     // Restart from the latest requested position rather than stale output stats.

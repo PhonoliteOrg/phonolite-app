@@ -21,7 +21,8 @@ final class NowPlayingInfoPublisher {
     info[MPNowPlayingInfoPropertyIsLiveStream] = false
     info[MPMediaItemPropertyPlaybackDuration] = state.duration ?? 0.0
     info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = state.position >= 0 ? state.position : 0.0
-    info[MPNowPlayingInfoPropertyPlaybackRate] = state.isPlaying ? 1.0 : 0.0
+    // The system extrapolates elapsed time from the rate, so a stall must report zero to hold the progress bar.
+    info[MPNowPlayingInfoPropertyPlaybackRate] = state.isPlaying && !state.isBuffering ? 1.0 : 0.0
     info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = 1.0
 
     if let artwork { info[MPMediaItemPropertyArtwork] = artwork }

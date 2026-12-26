@@ -49,6 +49,7 @@ class NowPlayingCodec {
     'duration': snapshot.duration.inMilliseconds / 1000.0,
     'position': snapshot.position.inMilliseconds / 1000.0,
     'isPlaying': snapshot.isPlaying,
+    'isBuffering': snapshot.isBuffering,
     'liked': snapshot.liked,
     'artworkKey': snapshot.artworkKey,
     if (snapshot.artworkUrl != null) ...{

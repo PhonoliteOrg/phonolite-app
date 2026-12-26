@@ -113,7 +113,12 @@ class _AudioOutputConfiguration {
       _host._player!.pause();
     }
 
-    _host._sendPlaybackMessage({'type': 'state', 'active': true, 'paused': _host._paused});
+    _host._sendPlaybackMessage({
+      'type': 'state',
+      'active': true,
+      'paused': _host._paused,
+      'buffering': _host._autoPaused,
+    });
   }
 }
 

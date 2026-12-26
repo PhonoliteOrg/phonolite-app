@@ -1493,6 +1493,8 @@ class _Audio extends Fake implements AudioEngine {
 
   @override
   bool get sourceRejected => false;
+  @override
+  bool get isBuffering => false;
 
   @override
   Future<void> initialize() async {}

@@ -195,9 +195,14 @@ class _AudioSeekCoordinator {
     _host._startedPlayback = false;
     _host._reportedStart = false;
     _host._startupBufferFilled = false;
+    final wasBuffering = _host._autoPaused;
     _host._autoPaused = false;
     _host._paused = _host._userPaused;
     _pumpSuspended = false;
+
+    if (wasBuffering) {
+      _host._sendPlaybackMessage({'type': 'state', 'active': true, 'paused': _host._paused});
+    }
   }
 
   int _allocateSeekId() {

@@ -27,10 +27,7 @@ class _GaplessCoordinator {
     }
 
     waitingForSuccessor = waiting;
-    _host._updatePlayback(
-      isLoading: waiting && _host._wantsPlayback && !_host._audioSessionSuspended,
-      nowPlaying: false,
-    );
+    _host._updatePlayback(isLoading: waiting && _host._wantsPlayback && !_host._audioSessionSuspended);
   }
 
   void invalidate({bool prepareAgain = false}) {
