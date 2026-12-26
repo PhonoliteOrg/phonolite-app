@@ -187,6 +187,25 @@ void main() {
     expect(requests.every((request) => request.headers['Authorization'] == 'Bearer account-token'), isTrue);
   });
 
+  testWidgets('starting a VIBE session waits for a server still reading its indexed tracks', (tester) async {
+    final connection = ServerConnection(
+      baseUrl: 'https://music.test/api',
+      client: MockClient((request) async {
+        await Future<void>.delayed(const Duration(seconds: 12));
+        return http.Response(
+          jsonEncode({'session_id': 'session', 'step': 1, 'pick': offlineTestTrack(id: 'pick').toJson()}),
+          200,
+        );
+      }),
+    );
+    connection.setToken('account-token');
+
+    final created = connection.createVibeSession(clientId: 'device');
+    await tester.pump(const Duration(seconds: 13));
+
+    expect((await created).pick.id, 'pick');
+  });
+
   test('servers report VIBE shuffle only while it is on', () {
     final base = {'download_jobs_v2': '1'};
 

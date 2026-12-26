@@ -31,6 +31,10 @@ abstract class JsonApiEndpoint {
   Future<T> getMetadataValue<T>(String path, T Function(Map<String, dynamic>) fromJson) async =>
       fromJson(await transport.getMetadata(path));
 
-  Future<T> postValue<T>(String path, Map<String, dynamic> payload, T Function(Map<String, dynamic>) fromJson) async =>
-      fromJson(await transport.post(path, payload));
+  Future<T> postValue<T>(
+    String path,
+    Map<String, dynamic> payload,
+    T Function(Map<String, dynamic>) fromJson, {
+    Duration timeout = ApiTransport.defaultRequestTimeout,
+  }) async => fromJson(await transport.post(path, payload, timeout: timeout));
 }

@@ -6,6 +6,10 @@ import 'package:phonolite_app/infrastructure/server/transport/api_transport.dart
 /// VIBE shuffle sessions on the server. Every request after the first carries the step of the latest answer, so the
 /// server answers a repeated request without applying it twice.
 class VibeApi extends JsonApiEndpoint {
+  /// How long starting a session may take. The first session after the server starts can wait for the server to read
+  /// every indexed track.
+  static const Duration sessionStartTimeout = Duration(seconds: 30);
+
   VibeApi(super.transport);
 
   /// Starts this device's session, replacing its previous one. With [startTrackId], the session starts from that
@@ -14,6 +18,7 @@ class VibeApi extends JsonApiEndpoint {
     '/library/vibe/sessions',
     {'client_id': clientId, if (startTrackId != null) 'start_track_id': startTrackId},
     VibePicks.fromJson,
+    timeout: sessionStartTimeout,
   );
 
   /// Reports how the session's current song ended and returns the next song.

@@ -348,12 +348,14 @@ class _VibeCoordinator {
       }
 
       return false;
-    } on Object {
+    } on Object catch (error) {
+      // VIBE stays on, so the next play tries again.
       if (isCurrent()) {
         _startFailedAt = DateTime.now();
+        _host._pushMessage("VIBE shuffle didn't start: $error", level: LogLevel.warning);
       }
 
-      rethrow;
+      return false;
     }
 
     if (!isCurrent()) {

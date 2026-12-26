@@ -370,8 +370,12 @@ class ApiTransport {
     return _responses.list(response, path: path);
   }
 
-  Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) async {
-    final response = await _post(path, payload);
+  Future<Map<String, dynamic>> post(
+    String path,
+    Map<String, dynamic> payload, {
+    Duration timeout = defaultRequestTimeout,
+  }) async {
+    final response = await _post(path, payload, timeout: timeout);
 
     return decode(response);
   }
