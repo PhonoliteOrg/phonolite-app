@@ -124,6 +124,41 @@ final class CarPlayContractTests: XCTestCase {
     XCTAssertEqual(CarPlayCodec.decodeList(["error": "offline"]).error, "offline")
   }
 
+  func testRootWaitsForAnOpenPageAndIgnoresASourceThatReturnsMeanwhile() {
+    let controller = CarPlayBrowseController(client: CarPlayTestClient())
+    let online = CarPlaySourceState(serverAvailable: true, localAvailable: true, playbackScope: .server)
+    let offline = CarPlaySourceState(serverAvailable: false, localAvailable: true, playbackScope: .server)
+
+    XCTAssertTrue(controller.updateSourceState(online, force: true))
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: false), .install)
+    controller.didPresentSourceState()
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: false), .keep)
+
+    XCTAssertTrue(controller.updateSourceState(offline, force: false))
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: true), .wait)
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: false), .install, "The driver returned to the root")
+
+    XCTAssertTrue(controller.updateSourceState(online, force: false))
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: true), .keep)
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: false), .keep)
+  }
+
+  func testAPlaybackScopeChangeSelectsItsSourceWithoutReplacingTheRoot() {
+    let controller = CarPlayBrowseController(client: CarPlayTestClient())
+
+    _ = controller.updateSourceState(CarPlaySourceState(serverAvailable: true, localAvailable: true), force: true)
+    controller.didPresentSourceState()
+    _ = controller.updateSourceState(
+      CarPlaySourceState(serverAvailable: true, localAvailable: true, playbackScope: .server),
+      force: false
+    )
+
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: true), .select(.server))
+
+    controller.disconnect()
+    XCTAssertEqual(controller.rootUpdate(isPageOpen: false), .install, "A new scene starts without a root")
+  }
+
   func testRequestsKeepExistingMethodNamesScopeAndIdentifierKeys() {
     let cases: [(CarPlayListRequest, String, [String: String])] = [
       (.artists(scope: .local), "getArtists", ["scope": "local"]),

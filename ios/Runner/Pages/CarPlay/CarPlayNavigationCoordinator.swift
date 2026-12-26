@@ -36,6 +36,8 @@ final class CarPlayNavigationCoordinator {
     )
     self.onConnected = onConnected
     self.onDisconnected = onDisconnected
+
+    shell.onRootAppeared = { [weak self] in self?.rootDidAppear() }
   }
 
   /// The enrollment callback refreshes metadata and attaches the channel before the initial state request.
@@ -96,24 +98,44 @@ final class CarPlayNavigationCoordinator {
   }
 
   private func applySourceState(_ state: CarPlaySourceState, force: Bool) {
-    let previous = browse.sourceState
-
     guard shell.isConnected, browse.updateSourceState(state, force: force) else {
       return
     }
 
-    if !force,
-      previous.serverAvailable == state.serverAvailable,
-      previous.localAvailable == state.localAvailable,
-      shell.selectSource(state.preferredScope)
-    {
+    refreshRoot()
+  }
+
+  /// Applies a source state that arrived while the driver had a page open.
+  private func rootDidAppear() {
+    // The loading template also appears as a root, before any source state is known.
+    guard shell.isConnected, browse.presentedState != nil else {
       return
     }
 
+    refreshRoot()
+  }
+
+  private func refreshRoot() {
+    switch browse.rootUpdate(isPageOpen: shell.isPageOpen) {
+    case .keep, .wait:
+      return
+    case .select(let scope):
+      if shell.selectSource(scope) {
+        browse.didPresentSourceState()
+      } else if !shell.isPageOpen {
+        installRoot()
+      }
+    case .install:
+      installRoot()
+    }
+  }
+
+  private func installRoot() {
     shell.resetSourceTemplates()
 
     let content = rootPage.makeContent(state: browse.sourceState, contentStyle: contentStyle)
     shell.installRoot(content)
+    browse.didPresentSourceState()
   }
 
   private func play(_ command: CarPlayCommand) {

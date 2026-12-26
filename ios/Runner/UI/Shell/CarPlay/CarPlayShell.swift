@@ -10,9 +10,12 @@ struct CarPlayRootContent {
 }
 
 /// Main-thread owner of the scene's active native template resources and navigation presentation.
-final class CarPlayShell {
+final class CarPlayShell: NSObject {
   private let nowPlaying: CarPlayNowPlayingPresenter
   private let refreshNowPlaying: () -> Void
+
+  /// The driver returned to the root, or a new root finished appearing.
+  var onRootAppeared: (() -> Void)?
 
   private weak var interfaceController: CPInterfaceController?
   // Retain the scene's root independently of CarPlay's installation callback.
@@ -26,20 +29,33 @@ final class CarPlayShell {
   init(nowPlaying: CarPlayNowPlayingPresenter, refreshNowPlaying: @escaping () -> Void) {
     self.nowPlaying = nowPlaying
     self.refreshNowPlaying = refreshNowPlaying
+
+    super.init()
   }
 
   var isConnected: Bool {
     return interfaceController != nil
   }
 
+  /// Whether a page covers the root. A tabbed root can report either itself or its selected tab as the top template.
+  var isPageOpen: Bool {
+    guard let topTemplate = interfaceController?.topTemplate else {
+      return false
+    }
+
+    return !isRoot(topTemplate)
+  }
+
   func connect(using interfaceController: CPInterfaceController) {
     self.interfaceController = interfaceController
+    interfaceController.delegate = self
     interfaceController.prefersDarkUserInterfaceStyle = false
     nowPlaying.configureMiniPlayer()
   }
 
   func disconnect(_ controller: CPInterfaceController) {
     if interfaceController === controller {
+      controller.delegate = nil
       interfaceController = nil
     }
 
@@ -116,6 +132,10 @@ final class CarPlayShell {
     nowPlaying.updateButtons(liked: liked, available: available)
   }
 
+  private func isRoot(_ template: CPTemplate) -> Bool {
+    return template === rootTemplate || template === localTemplate || template === serverTemplate
+  }
+
   private func installRoot(_ template: CPTemplate, preferredScope: CarPlayScope?) {
     guard let interfaceController else {
       return
@@ -148,5 +168,18 @@ final class CarPlayShell {
     // by CarPlay's initial Local tab, even when selectedTemplate looks current.
     tabs.selectTemplate(at: scope == .local ? 0 : 1)
     NSLog("Phonolite CarPlay source selection requested after root installation: %@", scope.rawValue)
+  }
+}
+
+extension CarPlayShell: CPInterfaceControllerDelegate {
+  func templateDidAppear(_ aTemplate: CPTemplate, animated: Bool) {
+    guard isRoot(aTemplate) else {
+      return
+    }
+
+    // Let CarPlay finish this transition before the root can be replaced.
+    DispatchQueue.main.async { [weak self] in
+      self?.onRootAppeared?()
+    }
   }
 }
