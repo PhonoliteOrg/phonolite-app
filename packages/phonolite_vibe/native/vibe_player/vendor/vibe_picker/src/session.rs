@@ -29,8 +29,9 @@ pub struct Session {
 impl Session {
     /// A session that starts from `start`, the song the listener picked, or explores when there is none.
     ///
-    /// The starting song counts as heard through and is never judged again, so moving on from it soon after turning
-    /// VIBE on is not a skip against it. A song without vectors is not in the catalogue; start without one.
+    /// The starting song leads the picks until the listener picks another. It counts as heard through and is never
+    /// judged again, so moving on from it soon after turning VIBE on is not a skip against it. A song without vectors
+    /// is not in the catalogue; start without one.
     pub fn new(catalogue: Arc<Catalogue>, start: Option<TrackIndex>, seed: u64) -> Self {
         let mut session = Self {
             played: vec![false; catalogue.len()],
@@ -41,7 +42,8 @@ impl Session {
             random: Random::new(seed),
         };
         if let Some(start) = start {
-            session.begin(start.0);
+            session.taste.start(&session.catalogue, start.0);
+            session.play_chosen(start.0);
         }
 
         session
@@ -54,11 +56,12 @@ impl Session {
 
     /// Starts again from `track`, which the listener picked while the session was playing.
     ///
-    /// The taste starts over from that song, as a new session's would. Songs already played stay out of later picks,
-    /// and the song that was interrupted is not judged.
+    /// The taste starts over from that song, which leads the picks from then on. Songs picked in a row, with nothing
+    /// recorded between them, lead together. Songs already played stay out of later picks, and the song that was
+    /// interrupted is not judged.
     pub fn restart_from(&mut self, track: TrackIndex) {
-        self.taste.restart();
-        self.begin(track.0);
+        self.taste.tap(&self.catalogue, track.0);
+        self.play_chosen(track.0);
     }
 
     /// Records how a track ended. A song is judged once per session: later reports on it, such as a replay from
@@ -105,8 +108,8 @@ impl Session {
         Some(TrackIndex(track))
     }
 
-    fn begin(&mut self, track: usize) {
-        self.taste.judge(&self.catalogue, track, Judgement::CHOSEN);
+    /// Counts a song the listener chose as played, repeats included.
+    fn play_chosen(&mut self, track: usize) {
         self.played[track] = true;
         self.history.push(track);
     }
@@ -175,8 +178,8 @@ impl Session {
             .expect("the pool holds at least one candidate")
     }
 
-    /// A draw from the best matches to a sampled taste, with the pull towards a liked song, the push away from
-    /// skipped ones and the guard against near-duplicates of the latest songs.
+    /// A draw from the best matches to a sampled taste, with the lead of the chosen songs, the pull towards a liked
+    /// one, the push away from skipped ones and the guard against near-duplicates of the latest songs.
     fn best_match(&mut self, allowed: &[bool]) -> usize {
         let catalogue = Arc::clone(&self.catalogue);
         let temperature = self.taste.temperature(TEMPERATURE);
@@ -185,6 +188,9 @@ impl Session {
         let anchor = self.taste.anchor(&mut self.random);
 
         let mut scores = self.taste.penalties(&catalogue);
+        let lead = self.taste.lead(&catalogue);
+        scores.iter_mut().zip(lead).for_each(|(score, lead)| *score += lead);
+
         let pull = self.taste.pull();
         if pull > 0.0 {
             let near = self.taste.near_liked(&catalogue, anchor);

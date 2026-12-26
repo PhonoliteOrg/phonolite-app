@@ -2,7 +2,7 @@
 //!
 //! The taste is a Bayesian linear fit of each judgement's score against the song's vector, kept separately for the
 //! body and the opening. Each pick samples a plausible taste from the fit, so a session explores while it is unsure
-//! and settles as evidence builds.
+//! and settles as evidence builds. A song the listener chose leads throughout, beside the fit.
 
 use std::collections::{HashMap, HashSet};
 
@@ -11,9 +11,9 @@ use crate::feedback::Judgement;
 use crate::linear::{cholesky, direction, solve_lower, solve_upper, Vector};
 use crate::random::Random;
 use crate::tuning::{
-    CLOSE_LIKED, EXPLORE, LIKED_ANCHOR_WEIGHT, LIKED_MEMORY, LIKE_BONUS, LIKE_FLOOR, MEMORY, MOMENTUM_BASE_LOSS, MOMENTUM_CLOSE_LOSS, MOMENTUM_GAIN,
-    MOMENTUM_TEMPERATURE, MOMENTUM_VARIETY, NOISE, OLD_EVIDENCE, PRIOR, PULL, PULL_WIDTH, PUSH, PUSH_MEMORY, PUSH_WIDTH, RELOCK, SEARCH_BELOW,
-    SEARCH_PEAK, VARIETY,
+    CLOSE_LIKED, EXPLORE, LEAD, LIKED_ANCHOR_WEIGHT, LIKED_MEMORY, LIKE_BONUS, LIKE_FLOOR, MEMORY, MOMENTUM_BASE_LOSS, MOMENTUM_CLOSE_LOSS,
+    MOMENTUM_GAIN, MOMENTUM_TEMPERATURE, MOMENTUM_VARIETY, NOISE, OLD_EVIDENCE, PRIOR, PULL, PULL_WIDTH, PUSH, PUSH_MEMORY, PUSH_WIDTH, RELOCK,
+    SEARCH_BELOW, SEARCH_PEAK, VARIETY,
 };
 
 #[derive(Clone, Debug)]
@@ -21,6 +21,11 @@ pub(crate) struct Taste {
     /// Oldest first.
     judged: Vec<Judged>,
     judged_tracks: HashSet<usize>,
+    /// The songs the listener chose, which lead every pick: the starting song, or the latest tap and any taps in a row
+    /// before it.
+    chosen: Vec<usize>,
+    /// Whether another tap would add to `chosen`: the latest was a tap, and nothing has been judged since.
+    tapping: bool,
     /// Songs liked with the like button. A like outlasts the session's memory and is about the whole song.
     liked: HashSet<usize>,
     /// For a skipped song, how much of its dislike counts. Skipping a song right in the middle of what was being liked
@@ -61,6 +66,8 @@ impl Default for Taste {
         Self {
             judged: Vec::new(),
             judged_tracks: HashSet::new(),
+            chosen: Vec::new(),
+            tapping: false,
             liked: HashSet::new(),
             softened: HashMap::new(),
             momentum: 0.0,
@@ -87,6 +94,22 @@ impl Taste {
         self.feel(catalogue, track, self.score(&entry));
         self.judged.push(entry);
         self.judged_tracks.insert(track);
+        self.tapping = false;
+    }
+
+    /// Starts the taste from the song playing as the session begins. The first tap replaces it.
+    pub(crate) fn start(&mut self, catalogue: &Catalogue, track: usize) {
+        self.choose(catalogue, track);
+    }
+
+    /// Starts the taste over from a song the listener tapped. Taps in a row, with nothing judged between them, add up.
+    pub(crate) fn tap(&mut self, catalogue: &Catalogue, track: usize) {
+        if !self.tapping {
+            self.restart();
+        }
+
+        self.choose(catalogue, track);
+        self.tapping = true;
     }
 
     pub(crate) fn set_liked(&mut self, track: usize, liked: bool) {
@@ -95,14 +118,6 @@ impl Taste {
         } else {
             self.liked.remove(&track);
         }
-    }
-
-    /// Forgets everything learned, keeping only the like button's likes, for a session restarting from a new song.
-    pub(crate) fn restart(&mut self) {
-        *self = Self {
-            liked: std::mem::take(&mut self.liked),
-            ..Self::default()
-        };
     }
 
     /// The latest `count` judged songs, newest first.
@@ -146,6 +161,19 @@ impl Taste {
         penalties
     }
 
+    /// Every track's pull towards the nearest chosen song, which lasts however much has been judged since.
+    pub(crate) fn lead(&self, catalogue: &Catalogue) -> Vec<f32> {
+        let mut lead = vec![0.0f32; catalogue.len()];
+        for &track in &self.chosen {
+            let similarities = catalogue.similarities(Space::Body, catalogue.vector(Space::Body, track));
+            for (lead, similarity) in lead.iter_mut().zip(similarities) {
+                *lead = lead.max(LEAD * nearness(similarity));
+            }
+        }
+
+        lead
+    }
+
     /// A liked song drawn at random for this pick, so that every kind of music the listener liked gets its turn.
     pub(crate) fn anchor(&self, random: &mut Random) -> Option<usize> {
         let liked = self.likes();
@@ -170,17 +198,16 @@ impl Taste {
 
     /// Every track's closeness to a liked song: the anchor, or with no anchor the nearest liked song.
     pub(crate) fn near_liked(&self, catalogue: &Catalogue, anchor: Option<usize>) -> Vec<f32> {
-        let closeness = |similarity: f32| ((similarity - 1.0) / PULL_WIDTH).exp();
         if let Some(anchor) = anchor {
             let similarities = catalogue.similarities(Space::Body, catalogue.vector(Space::Body, anchor));
-            return similarities.into_iter().map(closeness).collect();
+            return similarities.into_iter().map(nearness).collect();
         }
 
         let mut nearest = vec![0.0f32; catalogue.len()];
         for (weight, track) in self.likes() {
             let similarities = catalogue.similarities(Space::Body, catalogue.vector(Space::Body, track));
             for (near, similarity) in nearest.iter_mut().zip(similarities) {
-                *near = near.max(weight * closeness(similarity));
+                *near = near.max(weight * nearness(similarity));
             }
         }
 
@@ -200,6 +227,24 @@ impl Taste {
     /// The draw's temperature, widest when the session is unsettled.
     pub(crate) fn temperature(&self, base: f32) -> f32 {
         base * (1.0 + MOMENTUM_TEMPERATURE * (1.0 - self.momentum))
+    }
+
+    /// Counts `track` as heard through and lets it lead, once however often it is chosen.
+    fn choose(&mut self, catalogue: &Catalogue, track: usize) {
+        if self.chosen.contains(&track) {
+            return;
+        }
+
+        self.judge(catalogue, track, Judgement::CHOSEN);
+        self.chosen.push(track);
+    }
+
+    /// Forgets everything learned, keeping only the like button's likes.
+    fn restart(&mut self) {
+        *self = Self {
+            liked: std::mem::take(&mut self.liked),
+            ..Self::default()
+        };
     }
 
     fn score(&self, entry: &Judged) -> f32 {
@@ -307,7 +352,7 @@ impl Taste {
             return 0.0;
         }
 
-        ((best - 1.0) / PULL_WIDTH).exp()
+        nearness(best)
     }
 
     /// Updates momentum for one judgement, before it joins the judged songs.
@@ -344,4 +389,9 @@ impl Taste {
             .collect();
         self.era = self.judged.len();
     }
+}
+
+/// How near a song of this similarity counts as being: 1 for the same sound, falling off over [`PULL_WIDTH`].
+fn nearness(similarity: f32) -> f32 {
+    ((similarity - 1.0) / PULL_WIDTH).exp()
 }

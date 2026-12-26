@@ -59,8 +59,8 @@ fn liking_then_unliking_a_song_before_moving_on_changes_nothing() {
 #[test]
 fn a_liked_song_outweighs_an_early_skip_of_it() {
     let catalogue = catalogue();
-    let start = Some(track(&catalogue, 0, 0));
-    let mut liked = Session::new(Arc::clone(&catalogue), start, 2);
+    // Without a starting song to lead the picks, only the like can keep the session near the skipped song.
+    let mut liked = Session::new(Arc::clone(&catalogue), None, 2);
     let mut disliked = liked.clone();
     let current = liked.pick().unwrap();
     disliked.pick();

@@ -2,8 +2,8 @@
 //!
 //! A [`Catalogue`] holds every candidate track's two VIBE vectors, credited artists and length. A [`Session`] starts
 //! from the song the listener picked, or explores when there is none. It learns a taste from what the listener
-//! finishes, skips and likes, and draws each next song from the best matches. The crate does no I/O and has no
-//! dependencies, so the server and the app run the same rules.
+//! finishes, skips and likes, and draws each next song from the best matches. The song the listener picked keeps
+//! leading. The crate does no I/O and has no dependencies, so the server and the app run the same rules.
 //!
 //! The ideas follow the VIBE v1 demo player (<https://huggingface.co/spaces/adamuremek/vibe-v1-demo>): a Bayesian
 //! estimate of taste sampled for each pick, a push away from skipped songs, a pull towards liked ones, and momentum

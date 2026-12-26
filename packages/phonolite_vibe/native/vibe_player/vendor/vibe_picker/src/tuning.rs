@@ -36,6 +36,10 @@ pub(crate) const PUSH_MEMORY: usize = 60;
 /// Strength and width of the pull towards a liked song.
 pub(crate) const PULL: f32 = 1.0;
 pub(crate) const PULL_WIDTH: f32 = 0.3;
+/// Strength of the pull towards a song the listener chose, as wide as the pull towards a liked one. It outweighs what
+/// is finished later, and neither fades nor waits for momentum. Raising it makes a poor start harder to leave by
+/// skipping.
+pub(crate) const LEAD: f32 = 2.0;
 /// Liked songs older than this many judgements stop pulling, unless liked with the button.
 pub(crate) const LIKED_MEMORY: usize = 200;
 /// How much more often a song liked with the button is drawn as the pull's anchor.
